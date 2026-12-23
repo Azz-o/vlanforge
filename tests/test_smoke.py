@@ -7,14 +7,14 @@ runner = CliRunner()
 
 
 def test_version() -> None:
-    result = runner.invoke(app, ["--version"])
-    assert result.exit_code == 0
-    assert __version__ in result.stdout
+    res = runner.invoke(app, ["--version"])
+    assert res.exit_code == 0
+    assert f"vlanforge {__version__}" in res.stdout
 
 
 def test_help_lists_core_commands() -> None:
-    result = runner.invoke(app, ["--help"])
-    assert result.exit_code == 0
-    for cmd in ("init", "validate", "plan", "generate"):
-        assert cmd in result.stdout
+    res = runner.invoke(app, ["--help"])
+    assert res.exit_code == 0
+    for cmd in ("init", "import", "validate", "advise", "plan", "generate", "doctor", "web"):
+        assert cmd in res.stdout
 

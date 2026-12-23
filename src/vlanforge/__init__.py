@@ -1,4 +1,6 @@
-"""VLANForge — Cisco IOS network planning, validation, and configuration toolkit."""
+"""VLANForge: Cisco IOS VLAN planning, validation, Packet Tracer import, and diagnostics."""
 
-__version__ = "0.1.0"
+__version__ = "1.0.0"
+
+__all__ = ["__version__"]
 
