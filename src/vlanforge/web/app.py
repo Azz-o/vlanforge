@@ -1,12 +1,13 @@
-"""FastAPI application exposing VLANForge validation, wizard overrides, .pkt import, and export."""
+"""FastAPI application exposing VLANForge Designer, Advisor, Wizard, .pkt import, and export."""
 
 from __future__ import annotations
 
 import io
 import re
 import zipfile
+from ipaddress import IPv4Network
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -14,6 +15,7 @@ from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, ValidationError
 
 from vlanforge import __version__
+from vlanforge.advisor import AdviceReport, advise_project
 from vlanforge.generator import STARTER_PROJECT_YAML, generate_configs
 from vlanforge.importer import PktDecodeError, PktParseError, import_pkt_bytes
 from vlanforge.models import (
@@ -49,13 +51,48 @@ class SyncYamlRequest(BaseModel):
     hardening: dict[str, Any] | None = None
 
 
+class DesignNetworkInput(BaseModel):
+    base: str
+    management_vlan: int
+    native_vlan: int
+    gateway_position: Literal["first", "last"] = "first"
+
+
+class DesignVlanInput(BaseModel):
+    id: int
+    name: str
+    hosts: int = 0
+    routed: bool = True
+    subnet: str | None = None
+
+
+class DesignAccessPortInput(BaseModel):
+    ports: str
+    vlan: int
+    description: str | None = None
+
+
+class DesignDevicePortsInput(BaseModel):
+    name: str
+    access_ports: list[DesignAccessPortInput]
+
+
+class UpdateDesignRequest(BaseModel):
+    yaml: str
+    network: DesignNetworkInput | None = None
+    vlans: list[DesignVlanInput] | None = None
+    device_ports: list[DesignDevicePortsInput] | None = None
+    sync_trunks: bool = True
+    clear_incompatible_pins: bool = False
+
+
 def _format_pydantic_error(section: str, exc: ValidationError) -> str:
     details = []
     for err in exc.errors():
         loc = ".".join(str(part) for part in err["loc"])
         path = f"{section}.{loc}" if loc else section
         details.append(f"  - {path}: {err['msg']}")
-    return "Wizard input validation failed:\n" + "\n".join(details)
+    return "Input validation failed:\n" + "\n".join(details)
 
 
 def _apply_wizard_overrides(
@@ -108,6 +145,76 @@ def _serialize_rankings(project: ProjectConfig) -> list[dict[str, Any]]:
         }
         for r in rank_switches_for_core(project)
     ]
+
+
+def _serialize_design(project: ProjectConfig) -> dict[str, Any]:
+    return {
+        "network": {
+            "base": str(project.network.base),
+            "management_vlan": project.network.management_vlan,
+            "native_vlan": project.network.native_vlan,
+            "gateway_position": project.network.gateway_position,
+        },
+        "vlans": [
+            {
+                "id": v.id,
+                "name": v.name,
+                "hosts": v.hosts,
+                "routed": v.routed,
+                "subnet": str(v.subnet) if v.subnet else "",
+            }
+            for v in project.vlans
+        ],
+        "switches": [
+            {
+                "name": d.name,
+                "model": d.model,
+                "access_ports": [
+                    {
+                        "ports": g.ports,
+                        "vlan": g.vlan,
+                        "description": g.description or "",
+                    }
+                    for g in d.access_ports
+                ],
+            }
+            for d in project.devices
+            if d.type == "switch"
+        ],
+    }
+
+
+def _serialize_advice(report: AdviceReport | None) -> dict[str, Any] | None:
+    if report is None:
+        return None
+    return {
+        "count": report.count,
+        "recommended_base_prefix": report.recommended_base_prefix,
+        "total_required_ips": report.total_required_ips,
+        "total_allocated_ips": report.total_allocated_ips,
+        "base_capacity": report.base_capacity,
+        "items": [
+            {
+                "code": item.code,
+                "impact": item.impact,
+                "target": item.target,
+                "title": item.title,
+                "why": item.why,
+                "recommendation": item.recommendation,
+                "tradeoff": item.tradeoff,
+                "action": (
+                    {
+                        "label": item.action.label,
+                        "kind": item.action.kind,
+                        "params": item.action.params,
+                    }
+                    if item.action
+                    else None
+                ),
+            }
+            for item in report.items
+        ],
+    }
 
 
 def _serialize_plan(resolved: ResolvedNetwork) -> dict[str, Any]:
@@ -245,6 +352,98 @@ def create_app(
             },
         }
 
+    @app.post("/api/update-design")
+    def update_design(payload: UpdateDesignRequest) -> dict[str, str]:
+        """Apply interactive Network, VLAN, and Switch Port edits back into clean YAML."""
+        try:
+            raw = yaml.safe_load(payload.yaml)
+        except yaml.YAMLError as exc:
+            raise HTTPException(status_code=422, detail=f"Invalid YAML: {exc}") from exc
+
+        if not isinstance(raw, dict):
+            raise HTTPException(status_code=422, detail="Expected a YAML mapping at root.")
+
+        if payload.network is not None:
+            raw["network"] = {
+                "base": payload.network.base.strip(),
+                "management_vlan": payload.network.management_vlan,
+                "native_vlan": payload.network.native_vlan,
+                "gateway_position": payload.network.gateway_position,
+            }
+
+        if payload.vlans is not None:
+            vlan_list: list[dict[str, Any]] = []
+            for v in payload.vlans:
+                entry: dict[str, Any] = {"id": v.id, "name": v.name.strip()}
+                if v.routed:
+                    entry["hosts"] = v.hosts
+                else:
+                    entry["routed"] = False
+                if v.subnet and v.subnet.strip():
+                    entry["subnet"] = v.subnet.strip()
+                vlan_list.append(entry)
+            raw["vlans"] = vlan_list
+
+        if payload.clear_incompatible_pins:
+            base_str = (raw.get("network") or {}).get("base")
+            if isinstance(base_str, str):
+                try:
+                    new_base = IPv4Network(base_str, strict=True)
+                except ValueError:
+                    new_base = None
+                if new_base is not None:
+                    for v_entry in raw.get("vlans") or []:
+                        sub_str = v_entry.get("subnet")
+                        if not sub_str:
+                            continue
+                        try:
+                            pinned_net = IPv4Network(str(sub_str), strict=True)
+                            if not pinned_net.subnet_of(new_base):
+                                v_entry.pop("subnet", None)
+                        except ValueError:
+                            v_entry.pop("subnet", None)
+
+        if payload.device_ports is not None:
+            updates_by_name = {d.name: d.access_ports for d in payload.device_ports}
+            for dev in raw.get("devices") or []:
+                dname = dev.get("name")
+                if dname not in updates_by_name:
+                    continue
+                prior_ps = {
+                    g.get("ports"): g.get("port_security")
+                    for g in (dev.get("access_ports") or [])
+                    if isinstance(g, dict) and g.get("port_security")
+                }
+                new_groups: list[dict[str, Any]] = []
+                for g in updates_by_name[dname]:
+                    ports_clean = g.ports.strip()
+                    if not ports_clean:
+                        continue
+                    item: dict[str, Any] = {"ports": ports_clean, "vlan": g.vlan}
+                    if g.description and g.description.strip():
+                        item["description"] = g.description.strip()
+                    if ports_clean in prior_ps:
+                        item["port_security"] = prior_ps[ports_clean]
+                    new_groups.append(item)
+                if new_groups:
+                    dev["access_ports"] = new_groups
+                else:
+                    dev.pop("access_ports", None)
+
+        if payload.sync_trunks and isinstance(raw.get("links"), list):
+            all_vlan_ids = sorted(
+                {int(v["id"]) for v in (raw.get("vlans") or []) if "id" in v}
+            )
+            net_native = (raw.get("network") or {}).get("native_vlan")
+            for link in raw["links"]:
+                if isinstance(link, dict):
+                    if all_vlan_ids:
+                        link["allowed_vlans"] = all_vlan_ids
+                    if net_native is not None:
+                        link["native_vlan"] = int(net_native)
+
+        return {"yaml": yaml.safe_dump(raw, sort_keys=False, indent=2)}
+
     @app.post("/api/analyze")
     def analyze(payload: AnalyzeRequest) -> dict[str, Any]:
         try:
@@ -263,9 +462,11 @@ def create_app(
                 "schema_error": str(exc),
                 "validation": None,
                 "plan": None,
+                "advice": None,
                 "configs": {},
                 "rankings": [],
                 "wizard": None,
+                "design": None,
             }
 
         report, resolved = validate_project(project)
@@ -275,6 +476,7 @@ def create_app(
             if (passed and resolved is not None)
             else {}
         )
+        advice = advise_project(project, resolved) if resolved is not None else None
 
         return {
             "status": "passed" if passed else "failed",
@@ -297,6 +499,7 @@ def create_app(
                 ],
             },
             "plan": _serialize_plan(resolved) if resolved is not None else None,
+            "advice": _serialize_advice(advice),
             "configs": configs,
             "rankings": _serialize_rankings(project),
             "wizard": {
@@ -304,6 +507,7 @@ def create_app(
                 "vtp": project.vtp.model_dump(),
                 "hardening": project.hardening.model_dump(),
             },
+            "design": _serialize_design(project),
         }
 
     @app.post("/api/sync-yaml")

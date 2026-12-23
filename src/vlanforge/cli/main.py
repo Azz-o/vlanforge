@@ -6,6 +6,7 @@ from rich.console import Console
 from rich.table import Table
 
 from vlanforge import __version__
+from vlanforge.advisor import advise_project
 from vlanforge.generator import (
     STARTER_PROJECT_YAML,
     GenerationError,
@@ -15,6 +16,8 @@ from vlanforge.importer import PktDecodeError, PktParseError, import_pkt_bytes
 from vlanforge.models import ProjectLoadError, load_project
 from vlanforge.planner import PlanningError, build_plan
 from vlanforge.reporting import (
+    render_advice_markdown,
+    render_advice_rich,
     render_plan_markdown,
     render_plan_rich,
     render_validation_rich,
@@ -130,6 +133,40 @@ def validate(
 
     if not report.passed(strict=strict):
         raise typer.Exit(code=1)
+
+
+@app.command()
+def advise(
+    file: Annotated[Path, typer.Argument(help="Path to the project YAML file.")],
+    output_format: Annotated[
+        str,
+        typer.Option("--format", "-f", help="Output format: table or md."),
+    ] = "table",
+) -> None:
+    """Analyze addressing choices and recommend better subnet sizes or RFC 1918 pools."""
+    fmt = output_format.lower()
+    if fmt not in {"table", "md"}:
+        typer.echo(f"Invalid format '{output_format}'. Expected 'table' or 'md'.", err=True)
+        raise typer.Exit(code=2)
+
+    try:
+        project = load_project(file)
+    except ProjectLoadError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=2) from exc
+
+    try:
+        resolved = build_plan(project)
+    except PlanningError as exc:
+        prefix = f"[{exc.code}] " if exc.code else ""
+        typer.echo(f"{prefix}{exc.message}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    advice = advise_project(project, resolved)
+    if fmt == "md":
+        typer.echo(render_advice_markdown(advice, project.project.name), nl=False)
+    else:
+        render_advice_rich(advice, project.project.name, Console())
 
 
 @app.command()

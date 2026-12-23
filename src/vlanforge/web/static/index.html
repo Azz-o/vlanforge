@@ -18,6 +18,8 @@
       --ok-dim: rgba(63, 169, 124, 0.14);
       --warn: #e0a458;
       --warn-dim: rgba(224, 164, 88, 0.14);
+      --info: #629bf0;
+      --info-dim: rgba(98, 155, 240, 0.14);
       --mono: "JetBrains Mono", "Cascadia Code", "Fira Code", Consolas, monospace;
       --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
@@ -85,6 +87,8 @@
     button.accent { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
     button.accent:hover:not(:disabled) { background: #c84444; }
     button.small { padding: 4px 9px; font-size: 12px; }
+    button.danger { color: var(--accent); border-color: rgba(224, 82, 82, 0.35); }
+    button.danger:hover { background: var(--accent-dim); }
 
     .file-btn.pkt {
       border-color: rgba(63, 169, 124, 0.55);
@@ -130,7 +134,7 @@
     main {
       flex: 1;
       display: grid;
-      grid-template-columns: minmax(380px, 44%) 1fr;
+      grid-template-columns: minmax(420px, 46%) 1fr;
       min-height: 0;
     }
 
@@ -147,7 +151,7 @@
       border-bottom: 1px solid var(--border);
     }
 
-    .tab-group { display: flex; gap: 4px; }
+    .tab-group { display: flex; gap: 4px; flex-wrap: wrap; }
 
     .tab {
       background: transparent;
@@ -161,6 +165,16 @@
 
     .tab:hover { background: transparent; color: var(--text); }
     .tab.active { color: var(--text); border-bottom-color: var(--accent); }
+
+    .tab-count {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--warn-dim);
+      color: var(--warn);
+      margin-left: 4px;
+    }
 
     .left-panel, .tab-panel { flex: 1; overflow: auto; display: none; min-height: 0; }
     .left-panel.active { display: flex; flex-direction: column; }
@@ -210,17 +224,49 @@
     .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .field { display: flex; flex-direction: column; gap: 4px; }
     .field label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
-    .field input, .field select {
+    .field input, .field select, .inline-input {
       background: var(--bg);
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 6px;
-      padding: 7px 9px;
+      padding: 6px 8px;
       font-family: var(--mono);
-      font-size: 12.5px;
+      font-size: 12px;
       outline: none;
+      width: 100%;
     }
-    .field input:focus, .field select:focus { border-color: var(--accent); }
+    .field input:focus, .field select:focus, .inline-input:focus { border-color: var(--accent); }
+
+    .vlan-row {
+      display: grid;
+      grid-template-columns: 58px 1fr 66px 64px 124px 32px;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .vlan-row-head {
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+
+    .port-row {
+      display: grid;
+      grid-template-columns: 1.1fr 105px 1fr 32px;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .sw-block {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      border-radius: 6px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
 
     .rank-list { display: flex; flex-direction: column; gap: 6px; }
     .rank-option {
@@ -296,6 +342,7 @@
     .pill.ok { background: var(--ok-dim); color: var(--ok); }
     .pill.err { background: var(--accent-dim); color: var(--accent); }
     .pill.warn { background: var(--warn-dim); color: var(--warn); }
+    .pill.info { background: var(--info-dim); color: var(--info); }
 
     .device-bar {
       display: flex;
@@ -320,6 +367,30 @@
       overflow: auto;
       color: var(--text);
     }
+
+    .advice-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .advice-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .advice-title { font-weight: 600; font-size: 13.5px; }
+    .advice-body { color: var(--text); font-size: 13px; line-height: 1.5; }
+    .advice-rec { color: var(--ok); font-size: 13px; line-height: 1.5; }
+    .advice-tradeoff { color: var(--muted); font-size: 12px; }
 
     table {
       width: 100%;
@@ -384,7 +455,7 @@
     @media (max-width: 960px) {
       body { overflow: auto; height: auto; }
       main { grid-template-columns: 1fr; }
-      .pane-left { border-right: 0; border-bottom: 1px solid var(--border); min-height: 420px; }
+      .pane-left { border-right: 0; border-bottom: 1px solid var(--border); min-height: 460px; }
     }
   </style>
 </head>
@@ -423,25 +494,80 @@
     <section class="pane pane-left">
       <div class="tabs">
         <div class="tab-group">
-          <button class="tab left-tab active" data-left="yaml" type="button">Project YAML</button>
+          <button class="tab left-tab active" data-left="design" type="button">Design</button>
           <button class="tab left-tab" data-left="wizard" type="button">Config Wizard</button>
+          <button class="tab left-tab" data-left="yaml" type="button">Project YAML</button>
         </div>
         <span class="meta-line" style="padding-bottom:6px;font-size:11px;">Drop .pkt or .yaml</span>
       </div>
 
-      <div id="left-yaml" class="left-panel active">
-        <textarea id="yamlEditor" spellcheck="false"></textarea>
+      <!-- Left Tab 1: Interactive Network, VLAN & Port Designer -->
+      <div id="left-design" class="left-panel active">
+        <div class="wizard-scroll">
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">Network & Base Addressing</span>
+              <span class="meta-line" id="suggestedPrefixNote"></span>
+            </div>
+            <div class="field-grid">
+              <div class="field">
+                <label for="desBase">Base Network (CIDR)</label>
+                <input id="desBase" type="text" placeholder="192.168.0.0/24" />
+              </div>
+              <div class="field">
+                <label for="desGwPos">Gateway Position</label>
+                <select id="desGwPos">
+                  <option value="first">First usable IP</option>
+                  <option value="last">Last usable IP</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="desMgmtVlan">Management VLAN</label>
+                <select id="desMgmtVlan"></select>
+              </div>
+              <div class="field">
+                <label for="desNativeVlan">Native VLAN</label>
+                <select id="desNativeVlan"></select>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">VLANs & Estimated Hosts</span>
+              <button type="button" id="addVlanBtn" class="small">+ Add VLAN</button>
+            </div>
+            <div class="vlan-row vlan-row-head">
+              <span>ID</span><span>Name</span><span>Hosts</span><span>Routed</span><span>Pinned CIDR</span><span></span>
+            </div>
+            <div id="desVlanList" class="card-body"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">Switch Port-to-VLAN Mapping</span>
+              <label class="toggle" style="font-size:12px;">
+                <input type="checkbox" id="desSyncTrunks" checked />
+                Auto-sync trunk VLANs
+              </label>
+            </div>
+            <div id="desSwitchList" class="card-body"></div>
+          </div>
+        </div>
+
+        <div class="wizard-footer">
+          <span class="meta-line">Edits sync cleanly to YAML</span>
+          <button id="applyDesignBtn" class="primary" type="button">Apply Design</button>
+        </div>
       </div>
 
+      <!-- Left Tab 2: Config Wizard (STP / VTP / Hardening) -->
       <div id="left-wizard" class="left-panel">
         <div class="wizard-scroll">
           <div class="card">
             <div class="card-head">
               <span class="card-title">Spanning Tree (STP)</span>
-              <label class="toggle">
-                <input type="checkbox" id="stpEnabled" />
-                Enable
-              </label>
+              <label class="toggle"><input type="checkbox" id="stpEnabled" />Enable</label>
             </div>
             <div id="stpBody" class="card-body dim">
               <div class="field">
@@ -465,10 +591,7 @@
           <div class="card">
             <div class="card-head">
               <span class="card-title">VTP Domain</span>
-              <label class="toggle">
-                <input type="checkbox" id="vtpEnabled" />
-                Enable
-              </label>
+              <label class="toggle"><input type="checkbox" id="vtpEnabled" />Enable</label>
             </div>
             <div id="vtpBody" class="card-body dim">
               <div class="field-grid">
@@ -502,10 +625,7 @@
           <div class="card">
             <div class="card-head">
               <span class="card-title">Device Hardening & Passwords</span>
-              <label class="toggle">
-                <input type="checkbox" id="hardEnabled" />
-                Enable
-              </label>
+              <label class="toggle"><input type="checkbox" id="hardEnabled" />Enable</label>
             </div>
             <div id="hardBody" class="card-body dim">
               <div class="sec-note">
@@ -571,6 +691,11 @@
           <button id="wizardApplyBtn" class="primary" type="button">Apply & Generate</button>
         </div>
       </div>
+
+      <!-- Left Tab 3: Raw YAML -->
+      <div id="left-yaml" class="left-panel">
+        <textarea id="yamlEditor" spellcheck="false"></textarea>
+      </div>
     </section>
 
     <section class="pane">
@@ -586,6 +711,9 @@
         <div class="tab-group">
           <button class="tab right-tab active" data-tab="configs" type="button">Device Configs</button>
           <button class="tab right-tab" data-tab="plan" type="button">Addressing Plan</button>
+          <button class="tab right-tab" data-tab="advisor" type="button">
+            Advisor <span id="advisorCountBadge" class="tab-count" style="display:none;">0</span>
+          </button>
           <button class="tab right-tab" data-tab="hosts" type="button">PC Guide</button>
           <button class="tab right-tab" data-tab="validation" type="button">Validation</button>
         </div>
@@ -593,6 +721,7 @@
 
       <div id="tab-configs" class="tab-panel active"></div>
       <div id="tab-plan" class="tab-panel"></div>
+      <div id="tab-advisor" class="tab-panel"></div>
       <div id="tab-hosts" class="tab-panel"></div>
       <div id="tab-validation" class="tab-panel"></div>
     </section>
@@ -604,6 +733,7 @@
       selectedDevice: null,
       lastResult: null,
       rankings: [],
+      design: null,
       wizardDirty: false,
       wizard: {
         stp: { enabled: false, mode: "rapid-pvst", primary_root: "auto", secondary_root: "auto" },
@@ -633,20 +763,30 @@
     const projectMeta = document.getElementById("projectMeta");
     const importBanner = document.getElementById("importBanner");
     const importBannerText = document.getElementById("importBannerText");
+    const advisorCountBadge = document.getElementById("advisorCountBadge");
 
+    // Design elements
+    const desBase = document.getElementById("desBase");
+    const desGwPos = document.getElementById("desGwPos");
+    const desMgmtVlan = document.getElementById("desMgmtVlan");
+    const desNativeVlan = document.getElementById("desNativeVlan");
+    const desVlanList = document.getElementById("desVlanList");
+    const desSwitchList = document.getElementById("desSwitchList");
+    const desSyncTrunks = document.getElementById("desSyncTrunks");
+    const suggestedPrefixNote = document.getElementById("suggestedPrefixNote");
+
+    // Wizard elements
     const stpEnabled = document.getElementById("stpEnabled");
     const stpBody = document.getElementById("stpBody");
     const stpMode = document.getElementById("stpMode");
     const stpPrimaryList = document.getElementById("stpPrimaryList");
     const stpSecondary = document.getElementById("stpSecondary");
-
     const vtpEnabled = document.getElementById("vtpEnabled");
     const vtpBody = document.getElementById("vtpBody");
     const vtpDomain = document.getElementById("vtpDomain");
     const vtpVersion = document.getElementById("vtpVersion");
     const vtpServerList = document.getElementById("vtpServerList");
     const vtpTransparentChecks = document.getElementById("vtpTransparentChecks");
-
     const hardEnabled = document.getElementById("hardEnabled");
     const hardBody = document.getElementById("hardBody");
     const hardVtyTransport = document.getElementById("hardVtyTransport");
@@ -735,6 +875,199 @@
       b.addEventListener("click", () => switchRight(b.dataset.tab));
     });
 
+    // ---------- Interactive Design Editor ----------
+    function renderDesignControls() {
+      if (!state.design) return;
+      const d = state.design;
+
+      desBase.value = d.network.base;
+      desGwPos.value = d.network.gateway_position;
+
+      const vlanOpts = d.vlans.map((v) =>
+        `<option value="${v.id}">${v.id} — ${esc(v.name)}</option>`
+      ).join("");
+      desMgmtVlan.innerHTML = vlanOpts;
+      desMgmtVlan.value = String(d.network.management_vlan);
+      desNativeVlan.innerHTML = vlanOpts;
+      desNativeVlan.value = String(d.network.native_vlan);
+
+      const recPref = state.lastResult?.advice?.recommended_base_prefix;
+      suggestedPrefixNote.textContent = recPref ? `Suggested min: /${recPref}` : "";
+
+      desVlanList.innerHTML = d.vlans.map((v, idx) => `
+        <div class="vlan-row" data-vidx="${idx}">
+          <input class="inline-input v-id" type="number" min="1" max="1001" value="${v.id}" />
+          <input class="inline-input v-name" type="text" value="${esc(v.name)}" />
+          <input class="inline-input v-hosts" type="number" min="0" value="${v.hosts}" ${v.routed ? "" : "disabled"} />
+          <label class="toggle" style="justify-content:center;padding:0;">
+            <input type="checkbox" class="v-routed" ${v.routed ? "checked" : ""} />
+          </label>
+          <input class="inline-input v-subnet" type="text" placeholder="Auto" value="${esc(v.subnet || "")}" ${v.routed ? "" : "disabled"} />
+          <button type="button" class="small danger v-del" title="Remove VLAN">×</button>
+        </div>`).join("");
+
+      desVlanList.querySelectorAll(".vlan-row").forEach((row) => {
+        const idx = Number(row.dataset.vidx);
+        row.querySelector(".v-id").addEventListener("change", (e) => {
+          d.vlans[idx].id = Number(e.target.value) || 10;
+          renderDesignControls();
+        });
+        row.querySelector(".v-name").addEventListener("change", (e) => {
+          d.vlans[idx].name = e.target.value.trim();
+          renderDesignControls();
+        });
+        row.querySelector(".v-hosts").addEventListener("change", (e) => {
+          d.vlans[idx].hosts = Math.max(0, Number(e.target.value) || 0);
+        });
+        row.querySelector(".v-routed").addEventListener("change", (e) => {
+          d.vlans[idx].routed = e.target.checked;
+          if (!e.target.checked) { d.vlans[idx].hosts = 0; d.vlans[idx].subnet = ""; }
+          renderDesignControls();
+        });
+        row.querySelector(".v-subnet").addEventListener("change", (e) => {
+          d.vlans[idx].subnet = e.target.value.trim();
+        });
+        row.querySelector(".v-del").addEventListener("click", () => {
+          if (d.vlans.length <= 1) return;
+          d.vlans.splice(idx, 1);
+          renderDesignControls();
+        });
+      });
+
+      desSwitchList.innerHTML = d.switches.map((sw, sIdx) => {
+        const portRows = sw.access_ports.map((g, gIdx) => {
+          const vSel = d.vlans.map((v) =>
+            `<option value="${v.id}" ${v.id === g.vlan ? "selected" : ""}>VLAN ${v.id} (${esc(v.name)})</option>`
+          ).join("");
+          return `
+            <div class="port-row" data-sidx="${sIdx}" data-gidx="${gIdx}">
+              <input class="inline-input p-ports" type="text" value="${esc(g.ports)}" placeholder="Fa0/1-12" />
+              <select class="inline-input p-vlan">${vSel}</select>
+              <input class="inline-input p-desc" type="text" value="${esc(g.description || "")}" placeholder="Label" />
+              <button type="button" class="small danger p-del" title="Remove">×</button>
+            </div>`;
+        }).join("") || `<span class="meta-line">No access ports assigned.</span>`;
+
+        return `
+          <div class="sw-block" data-sidx="${sIdx}">
+            <div class="card-head">
+              <span class="rank-name">${esc(sw.name)} <span class="meta-line">(${esc(sw.model)})</span></span>
+              <button type="button" class="small add-port-btn" data-sidx="${sIdx}">+ Port Range</button>
+            </div>
+            ${portRows}
+          </div>`;
+      }).join("");
+
+      desSwitchList.querySelectorAll(".port-row").forEach((row) => {
+        const sIdx = Number(row.dataset.sidx);
+        const gIdx = Number(row.dataset.gidx);
+        const grp = d.switches[sIdx].access_ports[gIdx];
+        row.querySelector(".p-ports").addEventListener("change", (e) => { grp.ports = e.target.value.trim(); });
+        row.querySelector(".p-vlan").addEventListener("change", (e) => { grp.vlan = Number(e.target.value); });
+        row.querySelector(".p-desc").addEventListener("change", (e) => { grp.description = e.target.value.trim(); });
+        row.querySelector(".p-del").addEventListener("click", () => {
+          d.switches[sIdx].access_ports.splice(gIdx, 1);
+          renderDesignControls();
+        });
+      });
+
+      desSwitchList.querySelectorAll(".add-port-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const sIdx = Number(btn.dataset.sidx);
+          const defaultVlan = d.vlans.find((v) => v.routed && v.id !== d.network.management_vlan)?.id
+            || d.vlans[0].id;
+          d.switches[sIdx].access_ports.push({ ports: "FastEthernet0/1", vlan: defaultVlan, description: "" });
+          renderDesignControls();
+        });
+      });
+    }
+
+    async function pushDesignUpdate(overrideDesign, { clearIncompatiblePins = false } = {}) {
+      const d = overrideDesign || state.design;
+      if (!d) return;
+
+      const body = {
+        yaml: editor.value,
+        network: {
+          base: desBase.value.trim() || d.network.base,
+          management_vlan: Number(desMgmtVlan.value) || d.network.management_vlan,
+          native_vlan: Number(desNativeVlan.value) || d.network.native_vlan,
+          gateway_position: desGwPos.value || d.network.gateway_position,
+        },
+        vlans: d.vlans.map((v) => ({
+          id: Number(v.id),
+          name: v.name,
+          hosts: Number(v.hosts) || 0,
+          routed: Boolean(v.routed),
+          subnet: v.subnet ? v.subnet.trim() : null,
+        })),
+        device_ports: d.switches.map((sw) => ({
+          name: sw.name,
+          access_ports: sw.access_ports,
+        })),
+        sync_trunks: desSyncTrunks.checked,
+        clear_incompatible_pins: clearIncompatiblePins,
+      };
+      if (overrideDesign) {
+        body.network = overrideDesign.network;
+      }
+
+      const res = await fetch("/api/update-design", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        showBanner(err.detail || "Failed to update design.", true);
+        return;
+      }
+      const data = await res.json();
+      editor.value = data.yaml;
+      await runAnalyze();
+    }
+
+    async function applyAdvisorAction(action) {
+      if (!state.design || !action) return;
+      const clone = JSON.parse(JSON.stringify(state.design));
+
+      if (action.kind === "set_base") {
+        clone.network.base = action.params.base;
+        await pushDesignUpdate(clone, {
+          clearIncompatiblePins: Boolean(action.params.clear_incompatible_pins),
+        });
+      } else if (action.kind === "set_vlan_hosts") {
+        const target = clone.vlans.find((v) => v.id === action.params.vlan_id);
+        if (target) {
+          target.hosts = action.params.hosts;
+          if (action.params.clear_pin) target.subnet = "";
+          await pushDesignUpdate(clone);
+        }
+      }
+    }
+
+    function wireDesignEvents() {
+      document.getElementById("addVlanBtn").addEventListener("click", () => {
+        if (!state.design) return;
+        const usedIds = new Set(state.design.vlans.map((v) => v.id));
+        let nextId = 10;
+        while (usedIds.has(nextId)) nextId += 10;
+        state.design.vlans.push({
+          id: nextId,
+          name: `VLAN_${nextId}`,
+          hosts: 25,
+          routed: true,
+          subnet: "",
+        });
+        renderDesignControls();
+      });
+
+      document.getElementById("applyDesignBtn").addEventListener("click", () => {
+        pushDesignUpdate(null);
+      });
+    }
+
+    // ---------- Wizard (STP / VTP / Hardening) ----------
     function readSecrets() {
       return {
         enable_secret: secEnable.value || null,
@@ -788,7 +1121,6 @@
 
     function renderWizardControls() {
       const w = state.wizard;
-
       stpEnabled.checked = w.stp.enabled;
       stpBody.classList.toggle("dim", !w.stp.enabled);
       stpMode.value = w.stp.mode;
@@ -857,43 +1189,18 @@
     }
 
     function wireWizardEvents() {
-      stpEnabled.addEventListener("change", () => {
-        state.wizardDirty = true;
-        state.wizard.stp.enabled = stpEnabled.checked;
-        renderWizardControls();
-        runAnalyze();
-      });
-      stpMode.addEventListener("change", () => {
-        state.wizardDirty = true;
-        state.wizard.stp.mode = stpMode.value;
-        runAnalyze();
-      });
-      stpSecondary.addEventListener("change", () => {
-        state.wizardDirty = true;
-        state.wizard.stp.secondary_root = stpSecondary.value;
-        runAnalyze();
-      });
-
+      stpEnabled.addEventListener("change", () => { state.wizardDirty = true; state.wizard.stp.enabled = stpEnabled.checked; renderWizardControls(); runAnalyze(); });
+      stpMode.addEventListener("change", () => { state.wizardDirty = true; state.wizard.stp.mode = stpMode.value; runAnalyze(); });
+      stpSecondary.addEventListener("change", () => { state.wizardDirty = true; state.wizard.stp.secondary_root = stpSecondary.value; runAnalyze(); });
       vtpEnabled.addEventListener("change", () => {
         state.wizardDirty = true;
         state.wizard.vtp.enabled = vtpEnabled.checked;
-        if (vtpEnabled.checked && !state.wizard.vtp.domain) {
-          state.wizard.vtp.domain = "CAMPUS";
-        }
+        if (vtpEnabled.checked && !state.wizard.vtp.domain) state.wizard.vtp.domain = "CAMPUS";
         renderWizardControls();
         runAnalyze();
       });
-      vtpDomain.addEventListener("change", () => {
-        state.wizardDirty = true;
-        state.wizard.vtp.domain = vtpDomain.value.trim();
-        runAnalyze();
-      });
-      vtpVersion.addEventListener("change", () => {
-        state.wizardDirty = true;
-        state.wizard.vtp.version = Number(vtpVersion.value);
-        runAnalyze();
-      });
-
+      vtpDomain.addEventListener("change", () => { state.wizardDirty = true; state.wizard.vtp.domain = vtpDomain.value.trim(); runAnalyze(); });
+      vtpVersion.addEventListener("change", () => { state.wizardDirty = true; state.wizard.vtp.version = Number(vtpVersion.value); runAnalyze(); });
       hardEnabled.addEventListener("change", () => {
         state.wizardDirty = true;
         state.wizard.hardening.enabled = hardEnabled.checked;
@@ -904,32 +1211,11 @@
         renderWizardControls();
         runAnalyze();
       });
-      hardVtyTransport.addEventListener("change", () => {
-        state.wizardDirty = true;
-        state.wizard.hardening.vty_transport = hardVtyTransport.value;
-        renderWizardControls();
-        runAnalyze();
-      });
-      hardPwdEnc.addEventListener("change", () => {
-        state.wizardDirty = true;
-        state.wizard.hardening.service_password_encryption = hardPwdEnc.checked;
-        runAnalyze();
-      });
-      hardBanner.addEventListener("change", () => {
-        state.wizardDirty = true;
-        state.wizard.hardening.banner_motd = hardBanner.value.trim() || null;
-        runAnalyze();
-      });
-      hardSshDomain.addEventListener("change", () => {
-        state.wizardDirty = true;
-        state.wizard.hardening.ssh_domain = hardSshDomain.value.trim() || null;
-        runAnalyze();
-      });
-      hardSshUser.addEventListener("change", () => {
-        state.wizardDirty = true;
-        state.wizard.hardening.ssh_username = hardSshUser.value.trim() || null;
-        runAnalyze();
-      });
+      hardVtyTransport.addEventListener("change", () => { state.wizardDirty = true; state.wizard.hardening.vty_transport = hardVtyTransport.value; renderWizardControls(); runAnalyze(); });
+      hardPwdEnc.addEventListener("change", () => { state.wizardDirty = true; state.wizard.hardening.service_password_encryption = hardPwdEnc.checked; runAnalyze(); });
+      hardBanner.addEventListener("change", () => { state.wizardDirty = true; state.wizard.hardening.banner_motd = hardBanner.value.trim() || null; runAnalyze(); });
+      hardSshDomain.addEventListener("change", () => { state.wizardDirty = true; state.wizard.hardening.ssh_domain = hardSshDomain.value.trim() || null; runAnalyze(); });
+      hardSshUser.addEventListener("change", () => { state.wizardDirty = true; state.wizard.hardening.ssh_username = hardSshUser.value.trim() || null; runAnalyze(); });
 
       [secEnable, secConsole, secSsh, secVty, secVtpPassword].forEach((input) => {
         input.addEventListener("change", () => runAnalyze());
@@ -969,6 +1255,7 @@
       });
     }
 
+    // ---------- Right Pane Renderers ----------
     function renderConfigs(result) {
       const container = document.getElementById("tab-configs");
       const configs = result.configs || {};
@@ -1009,26 +1296,16 @@
       `;
 
       container.querySelectorAll(".device-pill").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          state.selectedDevice = btn.dataset.dev;
-          renderConfigs(result);
-        });
+        btn.addEventListener("click", () => { state.selectedDevice = btn.dataset.dev; renderConfigs(result); });
       });
-      document.getElementById("copyCfgBtn").addEventListener("click", (e) => {
-        copyText(activeCfg, e.currentTarget);
-      });
-      document.getElementById("dlCfgBtn").addEventListener("click", () => {
-        downloadText(`${state.selectedDevice}.cfg`, activeCfg);
-      });
+      document.getElementById("copyCfgBtn").addEventListener("click", (e) => copyText(activeCfg, e.currentTarget));
+      document.getElementById("dlCfgBtn").addEventListener("click", () => downloadText(`${state.selectedDevice}.cfg`, activeCfg));
     }
 
     function renderPlan(result) {
       const container = document.getElementById("tab-plan");
       if (!result.plan) {
-        container.innerHTML = `
-          <div class="empty-state">
-            Addressing plan is unavailable until schema and pre-plan errors are resolved.
-          </div>`;
+        container.innerHTML = `<div class="empty-state">Addressing plan unavailable until schema and pre-plan errors are resolved.</div>`;
         return;
       }
 
@@ -1037,13 +1314,9 @@
         const utilClass = v.utilization_pct !== null && v.utilization_pct > 80 ? "util-high" : "";
         return `
           <tr>
-            <td class="mono">${esc(v.id)}</td>
-            <td>${esc(v.name)}</td>
-            <td>${esc(v.role)}</td>
-            <td class="mono">${esc(v.subnet || "—")}</td>
-            <td class="mono">${esc(v.netmask || "—")}</td>
-            <td class="mono">${esc(v.gateway || "—")}</td>
-            <td class="mono">${esc(v.usable_range || "—")}</td>
+            <td class="mono">${esc(v.id)}</td><td>${esc(v.name)}</td><td>${esc(v.role)}</td>
+            <td class="mono">${esc(v.subnet || "—")}</td><td class="mono">${esc(v.netmask || "—")}</td>
+            <td class="mono">${esc(v.gateway || "—")}</td><td class="mono">${esc(v.usable_range || "—")}</td>
             <td class="mono">${v.required_ips !== null ? `${v.required_ips} / ${v.usable_count}` : "—"}</td>
             <td class="mono ${utilClass}">${v.utilization_pct !== null ? `${v.utilization_pct}%` : "—"}</td>
             <td>${esc(v.source || "—")}</td>
@@ -1054,24 +1327,15 @@
       if (p.switches.length) {
         const swRows = p.switches.map((s) => `
           <tr>
-            <td class="mono">${esc(s.name)}</td>
-            <td class="mono">${esc(s.model)}</td>
-            <td class="mono">${esc(s.vlan_id)}</td>
-            <td class="mono">${esc(s.ip_address)}</td>
-            <td class="mono">${esc(s.netmask)}</td>
-            <td class="mono">${esc(s.default_gateway)}</td>
-            <td class="mono">${esc(s.stp_role || "—")}</td>
-            <td class="mono">${esc(s.vtp_mode || "—")}</td>
+            <td class="mono">${esc(s.name)}</td><td class="mono">${esc(s.model)}</td>
+            <td class="mono">${esc(s.vlan_id)}</td><td class="mono">${esc(s.ip_address)}</td>
+            <td class="mono">${esc(s.netmask)}</td><td class="mono">${esc(s.default_gateway)}</td>
+            <td class="mono">${esc(s.stp_role || "—")}</td><td class="mono">${esc(s.vtp_mode || "—")}</td>
           </tr>`).join("");
         swHtml = `
           <h3 class="section-title">Switch Management & Roles</h3>
           <table>
-            <thead>
-              <tr>
-                <th>Switch</th><th>Model</th><th>VLAN</th><th>IP Address</th>
-                <th>Mask</th><th>Gateway</th><th>STP Root</th><th>VTP</th>
-              </tr>
-            </thead>
+            <thead><tr><th>Switch</th><th>Model</th><th>VLAN</th><th>IP Address</th><th>Mask</th><th>Gateway</th><th>STP Root</th><th>VTP</th></tr></thead>
             <tbody>${swRows}</tbody>
           </table>`;
       }
@@ -1079,38 +1343,80 @@
       container.innerHTML = `
         <h3 class="section-title">VLSM Subnets (${esc(p.base_network)} · gateway: ${esc(p.gateway_position)})</h3>
         <table>
-          <thead>
-            <tr>
-              <th>VLAN</th><th>Name</th><th>Role</th><th>Subnet</th><th>Mask</th>
-              <th>Gateway</th><th>Usable Range</th><th>Req / Cap</th><th>Util</th><th>Source</th>
-            </tr>
-          </thead>
+          <thead><tr><th>VLAN</th><th>Name</th><th>Role</th><th>Subnet</th><th>Mask</th><th>Gateway</th><th>Usable Range</th><th>Req / Cap</th><th>Util</th><th>Source</th></tr></thead>
           <tbody>${vlanRows}</tbody>
         </table>
         ${swHtml}
       `;
     }
 
+    function renderAdvisor(result) {
+      const container = document.getElementById("tab-advisor");
+      const adv = result.advice;
+      if (!adv) {
+        advisorCountBadge.style.display = "none";
+        container.innerHTML = `<div class="empty-state">Advisor runs once schema and pre-plan errors are resolved.</div>`;
+        return;
+      }
+
+      if (adv.count > 0) {
+        advisorCountBadge.textContent = String(adv.count);
+        advisorCountBadge.style.display = "inline-block";
+      } else {
+        advisorCountBadge.style.display = "none";
+      }
+
+      if (!adv.items.length) {
+        container.innerHTML = `
+          <div class="empty-state" style="border-color:rgba(63,169,124,0.4);color:var(--ok);">
+            Addressing looks clean and right-sized (${adv.total_required_ips} IPs required, RFC 1918 compliant).
+          </div>`;
+        return;
+      }
+
+      const pillMap = { HIGH: "err", MEDIUM: "warn", INFO: "info" };
+      container.innerHTML = `
+        <h3 class="section-title">
+          Design Recommendations (${adv.total_required_ips} IPs needed · Suggested min base: /${adv.recommended_base_prefix})
+        </h3>
+        ${adv.items.map((item, idx) => `
+          <div class="advice-card">
+            <div class="advice-head">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span class="pill ${pillMap[item.impact] || "info"}">${esc(item.code)} · ${esc(item.impact)}</span>
+                <span class="advice-title">${esc(item.title)}</span>
+              </div>
+              ${item.action ? `<button type="button" class="small primary adv-apply" data-aidx="${idx}">${esc(item.action.label)}</button>` : ""}
+            </div>
+            <div class="advice-body"><strong>Why:</strong> ${esc(item.why)}</div>
+            <div class="advice-rec"><strong>Better:</strong> ${esc(item.recommendation)}</div>
+            ${item.tradeoff ? `<div class="advice-tradeoff">Tradeoff: ${esc(item.tradeoff)}</div>` : ""}
+          </div>
+        `).join("")}
+      `;
+
+      container.querySelectorAll(".adv-apply").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const item = adv.items[Number(btn.dataset.aidx)];
+          applyAdvisorAction(item.action);
+        });
+      });
+    }
+
     function renderHostGuide(result) {
       const container = document.getElementById("tab-hosts");
       const guides = result.plan && result.plan.host_guides ? result.plan.host_guides : [];
       if (!guides.length) {
-        container.innerHTML = `
-          <div class="empty-state">
-            No routed switch access ports available for end-host (PC) addressing.
-          </div>`;
+        container.innerHTML = `<div class="empty-state">No routed switch access ports available for end-host (PC) addressing.</div>`;
         return;
       }
 
       const rows = guides.map((g, idx) => `
         <tr>
-          <td class="mono">${esc(g.switch_name)}</td>
-          <td class="mono">${esc(g.ports)}</td>
-          <td class="mono">${esc(g.vlan_id)} (${esc(g.vlan_name)})</td>
-          <td>${esc(g.description || "—")}</td>
+          <td class="mono">${esc(g.switch_name)}</td><td class="mono">${esc(g.ports)}</td>
+          <td class="mono">${esc(g.vlan_id)} (${esc(g.vlan_name)})</td><td>${esc(g.description || "—")}</td>
           <td class="mono" style="color:var(--ok);">${esc(g.sample_pc_ip || "—")}</td>
-          <td class="mono">${esc(g.netmask)}</td>
-          <td class="mono">${esc(g.gateway)}</td>
+          <td class="mono">${esc(g.netmask)}</td><td class="mono">${esc(g.gateway)}</td>
           <td class="mono">${esc(g.usable_host_range)}</td>
           <td><button type="button" class="small copy-pc" data-idx="${idx}">Copy</button></td>
         </tr>`).join("");
@@ -1118,20 +1424,14 @@
       container.innerHTML = `
         <h3 class="section-title">PC / End-Host Static IP Cheat Sheet (Skips Router Gateway & Switch SVIs)</h3>
         <table>
-          <thead>
-            <tr>
-              <th>Switch</th><th>Ports</th><th>VLAN</th><th>Label</th>
-              <th>Sample PC IP</th><th>Subnet Mask</th><th>Default Gateway</th><th>Available Range</th><th></th>
-            </tr>
-          </thead>
+          <thead><tr><th>Switch</th><th>Ports</th><th>VLAN</th><th>Label</th><th>Sample PC IP</th><th>Subnet Mask</th><th>Default Gateway</th><th>Available Range</th><th></th></tr></thead>
           <tbody>${rows}</tbody>
         </table>`;
 
       container.querySelectorAll(".copy-pc").forEach((btn) => {
         btn.addEventListener("click", () => {
           const g = guides[Number(btn.dataset.idx)];
-          const summary = `IP: ${g.sample_pc_ip || "N/A"}\nMask: ${g.netmask}\nGateway: ${g.gateway}`;
-          copyText(summary, btn);
+          copyText(`IP: ${g.sample_pc_ip || "N/A"}\nMask: ${g.netmask}\nGateway: ${g.gateway}`, btn);
         });
       });
     }
@@ -1142,7 +1442,6 @@
         container.innerHTML = `<div class="schema-err">${esc(result.schema_error)}</div>`;
         return;
       }
-
       const v = result.validation;
       if (!v || !v.findings.length) {
         container.innerHTML = `<div class="empty-state">No errors or warnings detected.</div>`;
@@ -1163,21 +1462,18 @@
 
       container.innerHTML = `
         <table>
-          <thead>
-            <tr><th>Code</th><th>Severity</th><th>Target</th><th>Message</th><th>Hint</th></tr>
-          </thead>
+          <thead><tr><th>Code</th><th>Severity</th><th>Target</th><th>Message</th><th>Hint</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>`;
     }
 
     function renderResult(result) {
       state.lastResult = result;
-      if (result.rankings && result.rankings.length) {
-        state.rankings = result.rankings;
-      }
-      if (result.wizard && !state.wizardDirty) {
-        state.wizard = result.wizard;
-      }
+      if (result.rankings && result.rankings.length) state.rankings = result.rankings;
+      if (result.design) state.design = result.design;
+      if (result.wizard && !state.wizardDirty) state.wizard = result.wizard;
+
+      renderDesignControls();
       renderWizardControls();
 
       if (result.status === "schema_error") {
@@ -1199,12 +1495,11 @@
 
       renderConfigs(result);
       renderPlan(result);
+      renderAdvisor(result);
       renderHostGuide(result);
       renderValidation(result);
 
-      if (result.status !== "passed") {
-        switchRight("validation");
-      }
+      if (result.status !== "passed") switchRight("validation");
     }
 
     async function runAnalyze() {
@@ -1230,10 +1525,7 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(buildAnalyzePayload()),
         });
-        if (!res.ok) {
-          await runAnalyze();
-          return;
-        }
+        if (!res.ok) { await runAnalyze(); return; }
         const blob = await res.blob();
         const disp = res.headers.get("Content-Disposition") || "";
         const match = disp.match(/filename="([^"]+)"/);
@@ -1260,10 +1552,8 @@
           body: await file.arrayBuffer(),
         });
         const data = await res.json();
-        if (!res.ok) {
-          showBanner(data.detail || "Failed to import Packet Tracer file.", true);
-          return;
-        }
+        if (!res.ok) { showBanner(data.detail || "Failed to import Packet Tracer file.", true); return; }
+
         state.filename = data.filename;
         state.wizardDirty = false;
         fileBadge.textContent = data.filename;
@@ -1273,11 +1563,12 @@
         const noteSuffix = s.notes.length ? ` · Notes: ${s.notes.join(" ")}` : "";
         showBanner(
           `Imported ${file.name}: ${s.routers.length} router(s), ${s.switches.length} switch(es), ` +
-          `${s.hosts.length} host(s), ${s.trunk_count} trunk(s).${noteSuffix}`
+          `${s.hosts.length} host(s), ${s.trunk_count} trunk(s). Customize VLANs & base CIDR in Design, or check Advisor.${noteSuffix}`
         );
 
         await runAnalyze();
-        switchLeft("wizard");
+        switchLeft("design");
+        if (state.lastResult?.advice?.count > 0) switchRight("advisor");
       } catch (err) {
         showBanner(`Import failed: ${err}`, true);
       } finally {
@@ -1290,10 +1581,7 @@
       state.filename = file.name;
       state.wizardDirty = false;
       fileBadge.textContent = file.name;
-      file.text().then((txt) => {
-        editor.value = txt;
-        runAnalyze();
-      });
+      file.text().then((txt) => { editor.value = txt; runAnalyze(); });
     }
 
     function handleIncomingFile(file) {
@@ -1328,18 +1616,19 @@
       }
     });
 
-    editor.addEventListener("dragover", (e) => {
+    document.body.addEventListener("dragover", (e) => {
       e.preventDefault();
       editor.classList.add("dragover");
     });
-    editor.addEventListener("dragleave", () => editor.classList.remove("dragover"));
-    editor.addEventListener("drop", (e) => {
+    document.body.addEventListener("dragleave", () => editor.classList.remove("dragover"));
+    document.body.addEventListener("drop", (e) => {
       e.preventDefault();
       editor.classList.remove("dragover");
       if (e.dataTransfer.files.length) handleIncomingFile(e.dataTransfer.files[0]);
     });
 
     async function boot() {
+      wireDesignEvents();
       wireWizardEvents();
       const res = await fetch("/api/starter");
       const data = await res.json();
