@@ -3,8 +3,14 @@ from typing import Annotated
 
 import typer
 from rich.console import Console
+from rich.table import Table
 
 from vlanforge import __version__
+from vlanforge.generator import (
+    STARTER_PROJECT_YAML,
+    GenerationError,
+    write_generation_bundle,
+)
 from vlanforge.models import ProjectLoadError, load_project
 from vlanforge.planner import PlanningError, build_plan
 from vlanforge.reporting import (
@@ -46,9 +52,19 @@ def main(
 @app.command()
 def init(
     path: Annotated[Path, typer.Argument(help="Destination YAML file path.")] = Path("campus.yaml"),
+    force: Annotated[
+        bool,
+        typer.Option("--force", help="Overwrite an existing project file."),
+    ] = False,
 ) -> None:
     """Create a starter campus YAML project file."""
-    typer.echo(f"[stub] init -> {path}")
+    if path.exists() and not force:
+        typer.echo(f"File already exists: {path}. Pass --force to overwrite.", err=True)
+        raise typer.Exit(code=2)
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(STARTER_PROJECT_YAML, encoding="utf-8")
+    Console().print(f"[green]Created starter project:[/green] {path}")
 
 
 @app.command()
@@ -117,7 +133,43 @@ def generate(
         bool,
         typer.Option("--force", help="Overwrite existing files in the output directory."),
     ] = False,
+    strict: Annotated[
+        bool,
+        typer.Option("--strict", help="Treat validation warnings as errors."),
+    ] = False,
 ) -> None:
     """Validate, plan, and generate per-device Cisco IOS configuration files."""
-    typer.echo(f"[stub] generate -> {file} (out={output_dir}, force={force})")
+    try:
+        project = load_project(file)
+    except ProjectLoadError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=2) from exc
+
+    console = Console()
+    report, resolved = validate_project(project)
+    render_validation_rich(report, project.project.name, console, strict=strict)
+
+    if not report.passed(strict=strict) or resolved is None:
+        typer.echo("Generation aborted due to validation failures.", err=True)
+        raise typer.Exit(code=1)
+
+    try:
+        artifacts = write_generation_bundle(
+            resolved,
+            report,
+            output_dir,
+            force=force,
+            strict=strict,
+        )
+    except GenerationError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=2) from exc
+
+    console.print()
+    table = Table(title="Generated Artifacts")
+    table.add_column("Type", style="cyan", no_wrap=True)
+    table.add_column("Path", style="green")
+    for artifact in artifacts:
+        table.add_row(artifact.kind, str(artifact.path))
+    console.print(table)
 
