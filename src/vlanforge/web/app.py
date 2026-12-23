@@ -1,4 +1,4 @@
-"""FastAPI application exposing VLANForge validation, wizard overrides, and ZIP export."""
+"""FastAPI application exposing VLANForge validation, wizard overrides, .pkt import, and export."""
 
 from __future__ import annotations
 
@@ -9,12 +9,13 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, ValidationError
 
 from vlanforge import __version__
 from vlanforge.generator import STARTER_PROJECT_YAML, generate_configs
+from vlanforge.importer import PktDecodeError, PktParseError, import_pkt_bytes
 from vlanforge.models import (
     DeviceHardeningConfig,
     ProjectConfig,
@@ -213,6 +214,35 @@ def create_app(
             "version": __version__,
             "filename": initial_filename,
             "yaml": starter_yaml,
+        }
+
+    @app.post("/api/import-pkt")
+    async def import_pkt_endpoint(
+        request: Request,
+        filename: str = Query(default="imported.pkt"),
+    ) -> dict[str, Any]:
+        """Decode a dropped .pkt/.xml file and convert its topology into VLANForge YAML."""
+        raw_bytes = await request.body()
+        if not raw_bytes:
+            raise HTTPException(status_code=400, detail="Uploaded file is empty.")
+
+        try:
+            yaml_text, summary, _ = import_pkt_bytes(raw_bytes, filename=filename)
+        except (PktDecodeError, PktParseError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+        return {
+            "filename": f"{summary.project_name}.yaml",
+            "yaml": yaml_text,
+            "summary": {
+                "project_name": summary.project_name,
+                "routers": list(summary.routers),
+                "switches": list(summary.switches),
+                "hosts": list(summary.hosts),
+                "trunk_count": summary.trunk_count,
+                "access_group_count": summary.access_group_count,
+                "notes": list(summary.notes),
+            },
         }
 
     @app.post("/api/analyze")

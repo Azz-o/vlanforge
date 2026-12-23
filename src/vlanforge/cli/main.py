@@ -11,6 +11,7 @@ from vlanforge.generator import (
     GenerationError,
     write_generation_bundle,
 )
+from vlanforge.importer import PktDecodeError, PktParseError, import_pkt_bytes
 from vlanforge.models import ProjectLoadError, load_project
 from vlanforge.planner import PlanningError, build_plan
 from vlanforge.reporting import (
@@ -65,6 +66,48 @@ def init(
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(STARTER_PROJECT_YAML, encoding="utf-8")
     Console().print(f"[green]Created starter project:[/green] {path}")
+
+
+@app.command("import")
+def import_pkt(
+    file: Annotated[Path, typer.Argument(help="Path to a Packet Tracer .pkt or .xml file.")],
+    output: Annotated[
+        Path | None,
+        typer.Option("--output", "-o", help="Destination YAML file path."),
+    ] = None,
+    force: Annotated[
+        bool,
+        typer.Option("--force", help="Overwrite an existing YAML file."),
+    ] = False,
+) -> None:
+    """Import a Cisco Packet Tracer topology (.pkt / .xml) into VLANForge YAML."""
+    if not file.is_file():
+        typer.echo(f"File not found: {file}", err=True)
+        raise typer.Exit(code=2)
+
+    dest = output if output is not None else file.with_suffix(".yaml")
+    if dest.exists() and not force:
+        typer.echo(f"Destination exists: {dest}. Pass --force to overwrite.", err=True)
+        raise typer.Exit(code=2)
+
+    try:
+        yaml_text, summary, _ = import_pkt_bytes(file.read_bytes(), filename=file.name)
+    except (PktDecodeError, PktParseError, OSError) as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=2) from exc
+
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(yaml_text, encoding="utf-8")
+
+    console = Console()
+    console.print(f"[green]Imported topology ->[/green] {dest}")
+    console.print(
+        f"Routers: {len(summary.routers)} ({', '.join(summary.routers) or 'none'})  |  "
+        f"Switches: {len(summary.switches)} ({', '.join(summary.switches) or 'none'})  |  "
+        f"Hosts: {len(summary.hosts)}  |  Trunks: {summary.trunk_count}"
+    )
+    for note in summary.notes:
+        console.print(f"[yellow]Note:[/yellow] {note}")
 
 
 @app.command()

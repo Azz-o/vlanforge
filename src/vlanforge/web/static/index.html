@@ -46,20 +46,8 @@
       border-bottom: 1px solid var(--border);
     }
 
-    .brand {
-      display: flex;
-      align-items: baseline;
-      gap: 10px;
-    }
-
-    .brand h1 {
-      margin: 0;
-      font-size: 15px;
-      font-weight: 700;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-    }
-
+    .brand { display: flex; align-items: baseline; gap: 10px; }
+    .brand h1 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
     .brand .dot { color: var(--accent); }
 
     .badge {
@@ -72,12 +60,7 @@
       border-radius: 999px;
     }
 
-    .toolbar {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
+    .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
     button, .file-btn {
       font-family: var(--sans);
@@ -95,32 +78,21 @@
       transition: border-color 0.15s, background 0.15s;
     }
 
-    button:hover, .file-btn:hover {
-      border-color: #464e5f;
-      background: #242936;
-    }
-
+    button:hover, .file-btn:hover { border-color: #464e5f; background: #242936; }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
-
-    button.primary {
-      background: var(--text);
-      color: #0f1115;
-      border-color: var(--text);
-      font-weight: 600;
-    }
-
+    button.primary { background: var(--text); color: #0f1115; border-color: var(--text); font-weight: 600; }
     button.primary:hover:not(:disabled) { background: #dce1e8; }
+    button.accent { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+    button.accent:hover:not(:disabled) { background: #c84444; }
+    button.small { padding: 4px 9px; font-size: 12px; }
 
-    button.accent {
-      background: var(--accent);
-      color: #fff;
-      border-color: var(--accent);
+    .file-btn.pkt {
+      border-color: rgba(63, 169, 124, 0.55);
+      color: var(--ok);
+      background: var(--ok-dim);
       font-weight: 600;
     }
-
-    button.accent:hover:not(:disabled) { background: #c84444; }
-
-    button.small { padding: 4px 9px; font-size: 12px; }
+    .file-btn.pkt:hover { background: rgba(63, 169, 124, 0.22); }
 
     .toggle {
       display: inline-flex;
@@ -135,6 +107,26 @@
 
     .toggle input { accent-color: var(--accent); cursor: pointer; }
 
+    .import-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 20px;
+      font-size: 12.5px;
+      background: var(--ok-dim);
+      border-bottom: 1px solid rgba(63, 169, 124, 0.35);
+      color: var(--text);
+    }
+
+    .import-banner.err {
+      background: var(--accent-dim);
+      border-bottom-color: rgba(224, 82, 82, 0.4);
+      color: var(--accent);
+    }
+
+    .import-banner.visible { display: flex; }
+
     main {
       flex: 1;
       display: grid;
@@ -142,16 +134,8 @@
       min-height: 0;
     }
 
-    .pane {
-      display: flex;
-      flex-direction: column;
-      min-height: 0;
-    }
-
-    .pane-left {
-      border-right: 1px solid var(--border);
-      background: var(--bg);
-    }
+    .pane { display: flex; flex-direction: column; min-height: 0; }
+    .pane-left { border-right: 1px solid var(--border); background: var(--bg); }
 
     .tabs {
       display: flex;
@@ -178,13 +162,7 @@
     .tab:hover { background: transparent; color: var(--text); }
     .tab.active { color: var(--text); border-bottom-color: var(--accent); }
 
-    .left-panel, .tab-panel {
-      flex: 1;
-      overflow: auto;
-      display: none;
-      min-height: 0;
-    }
-
+    .left-panel, .tab-panel { flex: 1; overflow: auto; display: none; min-height: 0; }
     .left-panel.active { display: flex; flex-direction: column; }
     .tab-panel.active { display: block; padding: 16px; }
 
@@ -224,38 +202,14 @@
       gap: 12px;
     }
 
-    .card-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-
-    .card-title {
-      font-size: 13px;
-      font-weight: 600;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-    }
-
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .card-title { font-size: 13px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
     .card-body { display: flex; flex-direction: column; gap: 10px; }
     .card-body.dim { opacity: 0.45; pointer-events: none; }
 
-    .field-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
-
+    .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .field { display: flex; flex-direction: column; gap: 4px; }
-
-    .field label {
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--muted);
-    }
-
+    .field label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
     .field input, .field select {
       background: var(--bg);
       color: var(--text);
@@ -266,11 +220,9 @@
       font-size: 12.5px;
       outline: none;
     }
-
     .field input:focus, .field select:focus { border-color: var(--accent); }
 
     .rank-list { display: flex; flex-direction: column; gap: 6px; }
-
     .rank-option {
       display: flex;
       align-items: center;
@@ -283,10 +235,8 @@
       cursor: pointer;
       transition: border-color 0.15s, background 0.15s;
     }
-
     .rank-option:hover { border-color: #464e5f; }
     .rank-option.selected { border-color: var(--accent); background: var(--accent-dim); }
-
     .rank-left { display: flex; align-items: center; gap: 8px; }
     .rank-name { font-family: var(--mono); font-weight: 600; font-size: 12.5px; }
     .rank-reason { font-family: var(--mono); font-size: 11px; color: var(--muted); }
@@ -311,11 +261,7 @@
       padding: 7px 10px;
     }
 
-    .check-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
+    .check-row { display: flex; flex-wrap: wrap; gap: 10px; }
 
     .wizard-footer {
       display: flex;
@@ -347,7 +293,6 @@
       font-size: 12px;
       font-weight: 600;
     }
-
     .pill.ok { background: var(--ok-dim); color: var(--ok); }
     .pill.err { background: var(--accent-dim); color: var(--accent); }
     .pill.warn { background: var(--warn-dim); color: var(--warn); }
@@ -360,15 +305,8 @@
       margin-bottom: 12px;
       flex-wrap: wrap;
     }
-
     .device-pills { display: flex; gap: 6px; flex-wrap: wrap; }
-
-    .device-pill.active {
-      background: var(--text);
-      color: #0f1115;
-      border-color: var(--text);
-      font-weight: 600;
-    }
+    .device-pill.active { background: var(--text); color: #0f1115; border-color: var(--text); font-weight: 600; }
 
     pre.config-view {
       margin: 0;
@@ -441,11 +379,7 @@
       padding: 14px;
     }
 
-    .meta-line {
-      color: var(--muted);
-      font-family: var(--mono);
-      font-size: 12px;
-    }
+    .meta-line { color: var(--muted); font-family: var(--mono); font-size: 12px; }
 
     @media (max-width: 960px) {
       body { overflow: auto; height: auto; }
@@ -462,6 +396,10 @@
       <span class="badge" id="fileBadge">campus.yaml</span>
     </div>
     <div class="toolbar">
+      <label class="file-btn pkt">
+        Import .pkt
+        <input type="file" id="pktInput" accept=".pkt,.pka,.xml" hidden />
+      </label>
       <label class="file-btn">
         Load .yaml
         <input type="file" id="fileInput" accept=".yaml,.yml" hidden />
@@ -476,6 +414,11 @@
     </div>
   </header>
 
+  <div id="importBanner" class="import-banner">
+    <span id="importBannerText"></span>
+    <button type="button" id="dismissBannerBtn" class="small">Dismiss</button>
+  </div>
+
   <main>
     <section class="pane pane-left">
       <div class="tabs">
@@ -483,7 +426,7 @@
           <button class="tab left-tab active" data-left="yaml" type="button">Project YAML</button>
           <button class="tab left-tab" data-left="wizard" type="button">Config Wizard</button>
         </div>
-        <span class="meta-line" style="padding-bottom:6px;font-size:11px;">Ctrl+Enter to run</span>
+        <span class="meta-line" style="padding-bottom:6px;font-size:11px;">Drop .pkt or .yaml</span>
       </div>
 
       <div id="left-yaml" class="left-panel active">
@@ -492,7 +435,6 @@
 
       <div id="left-wizard" class="left-panel">
         <div class="wizard-scroll">
-          <!-- STP Card -->
           <div class="card">
             <div class="card-head">
               <span class="card-title">Spanning Tree (STP)</span>
@@ -520,7 +462,6 @@
             </div>
           </div>
 
-          <!-- VTP Card -->
           <div class="card">
             <div class="card-head">
               <span class="card-title">VTP Domain</span>
@@ -558,7 +499,6 @@
             </div>
           </div>
 
-          <!-- Hardening & Passwords Card -->
           <div class="card">
             <div class="card-head">
               <span class="card-title">Device Hardening & Passwords</span>
@@ -684,14 +624,16 @@
     const analyzeBtn = document.getElementById("analyzeBtn");
     const exportBtn = document.getElementById("exportBtn");
     const fileInput = document.getElementById("fileInput");
+    const pktInput = document.getElementById("pktInput");
     const saveYamlBtn = document.getElementById("saveYamlBtn");
     const fileBadge = document.getElementById("fileBadge");
     const versionBadge = document.getElementById("versionBadge");
     const statusPill = document.getElementById("statusPill");
     const statusCounts = document.getElementById("statusCounts");
     const projectMeta = document.getElementById("projectMeta");
+    const importBanner = document.getElementById("importBanner");
+    const importBannerText = document.getElementById("importBannerText");
 
-    // Wizard elements
     const stpEnabled = document.getElementById("stpEnabled");
     const stpBody = document.getElementById("stpBody");
     const stpMode = document.getElementById("stpMode");
@@ -729,6 +671,16 @@
         .replaceAll(">", "&gt;")
         .replaceAll('"', "&quot;");
     }
+
+    function showBanner(message, isError = false) {
+      importBannerText.textContent = message;
+      importBanner.classList.toggle("err", isError);
+      importBanner.classList.add("visible");
+    }
+
+    document.getElementById("dismissBannerBtn").addEventListener("click", () => {
+      importBanner.classList.remove("visible");
+    });
 
     async function copyText(text, btn) {
       const original = btn.textContent;
@@ -848,7 +800,6 @@
         runAnalyze();
       });
 
-      // Secondary root dropdown with recommended #2 at top
       const secOpts = [`<option value="auto">Auto (Recommended backup)</option>`, `<option value="none">None</option>`];
       state.rankings.forEach((r) => {
         const tag = r.recommended_role === "secondary" ? " ★ Recommended" : "";
@@ -1300,6 +1251,40 @@
       }
     }
 
+    async function importPktFile(file) {
+      if (!file) return;
+      try {
+        const res = await fetch(`/api/import-pkt?filename=${encodeURIComponent(file.name)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/octet-stream" },
+          body: await file.arrayBuffer(),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showBanner(data.detail || "Failed to import Packet Tracer file.", true);
+          return;
+        }
+        state.filename = data.filename;
+        state.wizardDirty = false;
+        fileBadge.textContent = data.filename;
+        editor.value = data.yaml;
+
+        const s = data.summary;
+        const noteSuffix = s.notes.length ? ` · Notes: ${s.notes.join(" ")}` : "";
+        showBanner(
+          `Imported ${file.name}: ${s.routers.length} router(s), ${s.switches.length} switch(es), ` +
+          `${s.hosts.length} host(s), ${s.trunk_count} trunk(s).${noteSuffix}`
+        );
+
+        await runAnalyze();
+        switchLeft("wizard");
+      } catch (err) {
+        showBanner(`Import failed: ${err}`, true);
+      } finally {
+        pktInput.value = "";
+      }
+    }
+
     function loadYamlFile(file) {
       if (!file) return;
       state.filename = file.name;
@@ -1311,15 +1296,24 @@
       });
     }
 
+    function handleIncomingFile(file) {
+      if (!file) return;
+      const lower = file.name.toLowerCase();
+      if (lower.endsWith(".pkt") || lower.endsWith(".pka") || lower.endsWith(".xml")) {
+        importPktFile(file);
+      } else {
+        loadYamlFile(file);
+      }
+    }
+
+    pktInput.addEventListener("change", (e) => importPktFile(e.target.files[0]));
     fileInput.addEventListener("change", (e) => loadYamlFile(e.target.files[0]));
     saveYamlBtn.addEventListener("click", () => downloadText(state.filename, editor.value));
     analyzeBtn.addEventListener("click", runAnalyze);
     strictToggle.addEventListener("change", runAnalyze);
     exportBtn.addEventListener("click", exportBundle);
 
-    editor.addEventListener("input", () => {
-      state.wizardDirty = false;
-    });
+    editor.addEventListener("input", () => { state.wizardDirty = false; });
 
     editor.addEventListener("keydown", (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
@@ -1342,7 +1336,7 @@
     editor.addEventListener("drop", (e) => {
       e.preventDefault();
       editor.classList.remove("dragover");
-      if (e.dataTransfer.files.length) loadYamlFile(e.dataTransfer.files[0]);
+      if (e.dataTransfer.files.length) handleIncomingFile(e.dataTransfer.files[0]);
     });
 
     async function boot() {
