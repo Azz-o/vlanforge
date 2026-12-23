@@ -4,6 +4,8 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from tests.test_doctor import BROKEN_PT_XML
+from vlanforge.importer import encode_pkt_v7
 from vlanforge.web import create_app
 
 EXAMPLE_YAML = Path(__file__).resolve().parents[1] / "examples" / "campus.yaml"
@@ -15,6 +17,7 @@ def test_web_index_and_starter() -> None:
     assert res_html.status_code == 200
     assert "VLANFORGE" in res_html.text
     assert "Config Wizard" in res_html.text
+    assert "Network Doctor" in res_html.text
 
     res_starter = client.get("/api/starter")
     assert res_starter.status_code == 200
@@ -38,14 +41,12 @@ def test_web_analyze_valid_strict_and_errors() -> None:
     assert data["rankings"][0]["recommended_role"] == "primary"
     assert len(data["plan"]["host_guides"]) == 4
 
-    # Strict mode blocks config output when warnings exist
     res_strict = client.post("/api/analyze", json={"yaml": raw_yaml, "strict": True})
     assert res_strict.status_code == 200
     strict_data = res_strict.json()
     assert strict_data["status"] == "failed"
     assert strict_data["configs"] == {}
 
-    # Broken YAML returns schema_error cleanly
     res_bad = client.post("/api/analyze", json={"yaml": "project: [broken", "strict": False})
     assert res_bad.status_code == 200
     assert res_bad.json()["status"] == "schema_error"
@@ -98,7 +99,6 @@ def test_web_wizard_overrides_ephemeral_secrets_and_sync() -> None:
     assert "enable secret TopSecret99" in data["configs"]["R1"]
     assert "username netadmin privilege 15 secret SshSecret88" in data["configs"]["R1"]
 
-    # ZIP export embeds secrets into .cfg files but NEVER leaks them into the .yaml file
     res_zip = client.post("/api/export", json=payload)
     assert res_zip.status_code == 200
     with zipfile.ZipFile(io.BytesIO(res_zip.content)) as zf:
@@ -110,7 +110,6 @@ def test_web_wizard_overrides_ephemeral_secrets_and_sync() -> None:
         assert "SshSecret88" not in saved_yaml
         assert "## PC / End-Host Addressing Guide" in plan_md
 
-    # Sync YAML writes stp/vtp/hardening cleanly without secrets
     res_sync = client.post(
         "/api/sync-yaml",
         json={
@@ -150,4 +149,48 @@ def test_web_export_zip_bundle_and_rejects_invalid() -> None:
 
     res_fail = client.post("/api/export", json={"yaml": raw_yaml, "strict": True})
     assert res_fail.status_code == 422
+
+
+def test_web_doctor_diagnose_and_patch_roundtrip() -> None:
+    client = TestClient(create_app())
+    broken_pkt = encode_pkt_v7(BROKEN_PT_XML)
+
+    res = client.post(
+        "/api/doctor/diagnose?filename=broken.pkt&symptom=ping_failure&source=PC0&target=PC1",
+        content=broken_pkt,
+        headers={"Content-Type": "application/octet-stream"},
+    )
+    assert res.status_code == 200
+    diag = res.json()
+    assert diag["healthy"] is False
+    assert diag["critical_count"] >= 5
+    assert diag["hosts_available"] == ["PC0", "PC1"]
+    assert len(diag["trace"]) >= 2
+    assert "SW1" in diag["remediation_by_device"]
+    assert len(diag["host_fixes"]) == 2
+
+    # Patch the full audit and verify the returned .pkt re-diagnoses as healthy!
+    res_patch = client.post(
+        "/api/doctor/patch?filename=broken.pkt&symptom=full_audit",
+        content=broken_pkt,
+        headers={"Content-Type": "application/octet-stream"},
+    )
+    assert res_patch.status_code == 200
+    assert "broken-fixed.pkt" in res_patch.headers["content-disposition"]
+
+    res_after = client.post(
+        "/api/doctor/diagnose?filename=broken-fixed.pkt&symptom=full_audit",
+        content=res_patch.content,
+        headers={"Content-Type": "application/octet-stream"},
+    )
+    assert res_after.status_code == 200
+    assert res_after.json()["healthy"] is True
+
+    # Invalid file returns 422
+    res_bad = client.post(
+        "/api/doctor/diagnose?filename=bad.pkt",
+        content=b"not-a-pkt",
+        headers={"Content-Type": "application/octet-stream"},
+    )
+    assert res_bad.status_code == 422
 

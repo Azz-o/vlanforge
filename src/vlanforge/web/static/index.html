@@ -46,11 +46,36 @@
       padding: 12px 20px;
       background: var(--surface);
       border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
     }
 
+    .brand-group { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
     .brand { display: flex; align-items: baseline; gap: 10px; }
     .brand h1 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
     .brand .dot { color: var(--accent); }
+
+    .mode-switch {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .mode-btn {
+      background: transparent;
+      border: 0;
+      color: var(--muted);
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+
+    .mode-btn:hover { background: var(--surface-alt); color: var(--text); }
+    .mode-btn.active { background: var(--text); color: #0f1115; }
+    .mode-btn.doc-active { background: var(--accent); color: #fff; }
 
     .badge {
       font-family: var(--mono);
@@ -131,12 +156,14 @@
 
     .import-banner.visible { display: flex; }
 
-    main {
+    main.workspace {
       flex: 1;
-      display: grid;
+      display: none;
       grid-template-columns: minmax(420px, 46%) 1fr;
       min-height: 0;
     }
+
+    main.workspace.active { display: grid; }
 
     .pane { display: flex; flex-direction: column; min-height: 0; }
     .pane-left { border-right: 1px solid var(--border); background: var(--bg); }
@@ -176,9 +203,11 @@
       margin-left: 4px;
     }
 
-    .left-panel, .tab-panel { flex: 1; overflow: auto; display: none; min-height: 0; }
+    .tab-count.err { background: var(--accent-dim); color: var(--accent); }
+
+    .left-panel, .tab-panel, .doc-panel { flex: 1; overflow: auto; display: none; min-height: 0; }
     .left-panel.active { display: flex; flex-direction: column; }
-    .tab-panel.active { display: block; padding: 16px; }
+    .tab-panel.active, .doc-panel.active { display: block; padding: 16px; }
 
     #yamlEditor {
       flex: 1;
@@ -195,7 +224,24 @@
       tab-size: 2;
     }
 
-    #yamlEditor.dragover { box-shadow: inset 0 0 0 2px var(--accent); }
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 10px;
+      padding: 24px 16px;
+      text-align: center;
+      background: var(--bg);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--accent);
+      background: var(--accent-dim);
+    }
 
     .wizard-scroll {
       flex: 1;
@@ -244,12 +290,7 @@
       align-items: center;
     }
 
-    .vlan-row-head {
-      font-size: 10.5px;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--muted);
-    }
+    .vlan-row-head { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
 
     .port-row {
       display: grid;
@@ -317,6 +358,7 @@
       padding: 10px 16px;
       background: var(--surface);
       border-top: 1px solid var(--border);
+      flex-wrap: wrap;
     }
 
     .status-bar {
@@ -379,14 +421,7 @@
       gap: 8px;
     }
 
-    .advice-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
+    .advice-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
     .advice-title { font-weight: 600; font-size: 13.5px; }
     .advice-body { color: var(--text); font-size: 13px; line-height: 1.5; }
     .advice-rec { color: var(--ok); font-size: 13px; line-height: 1.5; }
@@ -454,19 +489,26 @@
 
     @media (max-width: 960px) {
       body { overflow: auto; height: auto; }
-      main { grid-template-columns: 1fr; }
+      main.workspace.active { grid-template-columns: 1fr; }
       .pane-left { border-right: 0; border-bottom: 1px solid var(--border); min-height: 460px; }
     }
   </style>
 </head>
 <body>
   <header>
-    <div class="brand">
-      <h1>VLANFORGE<span class="dot">.</span></h1>
-      <span class="badge" id="versionBadge">studio</span>
-      <span class="badge" id="fileBadge">campus.yaml</span>
+    <div class="brand-group">
+      <div class="brand">
+        <h1>VLANFORGE<span class="dot">.</span></h1>
+        <span class="badge" id="versionBadge">studio</span>
+        <span class="badge" id="fileBadge">campus.yaml</span>
+      </div>
+      <div class="mode-switch">
+        <button id="modeStudioBtn" type="button" class="mode-btn active">Designer Studio</button>
+        <button id="modeDoctorBtn" type="button" class="mode-btn">Network Doctor</button>
+      </div>
     </div>
-    <div class="toolbar">
+
+    <div class="toolbar" id="studioToolbar">
       <label class="file-btn pkt">
         Import .pkt
         <input type="file" id="pktInput" accept=".pkt,.pka,.xml" hidden />
@@ -483,6 +525,15 @@
       <button id="analyzeBtn" class="primary" type="button">Analyze</button>
       <button id="exportBtn" class="accent" type="button" disabled>Download .zip</button>
     </div>
+
+    <div class="toolbar" id="doctorToolbar" style="display:none;">
+      <label class="file-btn pkt">
+        Upload Broken .pkt
+        <input type="file" id="docFileInput" accept=".pkt,.pka,.xml" hidden />
+      </label>
+      <button id="docDownloadReportBtn" type="button" disabled>Download Report .md</button>
+      <button id="docPatchBtn" class="accent" type="button" disabled>Download Fixed .pkt</button>
+    </div>
   </header>
 
   <div id="importBanner" class="import-banner">
@@ -490,7 +541,8 @@
     <button type="button" id="dismissBannerBtn" class="small">Dismiss</button>
   </div>
 
-  <main>
+  <!-- WORKSPACE 1: DESIGNER STUDIO -->
+  <main id="wsStudio" class="workspace active">
     <section class="pane pane-left">
       <div class="tabs">
         <div class="tab-group">
@@ -501,7 +553,6 @@
         <span class="meta-line" style="padding-bottom:6px;font-size:11px;">Drop .pkt or .yaml</span>
       </div>
 
-      <!-- Left Tab 1: Interactive Network, VLAN & Port Designer -->
       <div id="left-design" class="left-panel active">
         <div class="wizard-scroll">
           <div class="card">
@@ -561,7 +612,6 @@
         </div>
       </div>
 
-      <!-- Left Tab 2: Config Wizard (STP / VTP / Hardening) -->
       <div id="left-wizard" class="left-panel">
         <div class="wizard-scroll">
           <div class="card">
@@ -692,7 +742,6 @@
         </div>
       </div>
 
-      <!-- Left Tab 3: Raw YAML -->
       <div id="left-yaml" class="left-panel">
         <textarea id="yamlEditor" spellcheck="false"></textarea>
       </div>
@@ -727,8 +776,107 @@
     </section>
   </main>
 
+  <!-- WORKSPACE 2: NETWORK DOCTOR (TROUBLESHOOTER) -->
+  <main id="wsDoctor" class="workspace">
+    <section class="pane pane-left">
+      <div class="wizard-scroll">
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">1. Packet Tracer Topology</span>
+            <span class="meta-line" id="docFileMeta">No file loaded</span>
+          </div>
+          <label id="docDropzone" class="dropzone">
+            <strong style="font-size:14px;">Drop a broken .pkt or .xml file here</strong>
+            <span class="meta-line">or click to browse from your computer</span>
+            <input type="file" id="docDropInput" accept=".pkt,.pka,.xml" hidden />
+          </label>
+          <div style="display:flex;justify-content:flex-end;">
+            <button id="docOpenInStudioBtn" type="button" class="small" disabled>
+              Open Topology in Designer Studio
+            </button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">2. Choose Symptom</span>
+          </div>
+          <div class="field">
+            <label for="docSymptom">What is failing?</label>
+            <select id="docSymptom">
+              <option value="full_audit">Full Topology Audit (Check everything)</option>
+              <option value="ping_failure">Ping Fails Between Hosts (End-to-end trace)</option>
+              <option value="trunk_issue">Trunk / Native VLAN / Allowed VLAN Issues</option>
+              <option value="mgmt_unreachable">Switch Management SVI Unreachable</option>
+            </select>
+          </div>
+          <div id="docPingFields" class="field-grid" style="display:none;">
+            <div class="field">
+              <label for="docSourceHost">Source Host (PC)</label>
+              <select id="docSourceHost"></select>
+            </div>
+            <div class="field">
+              <label for="docTargetHost">Target Host (PC)</label>
+              <select id="docTargetHost"></select>
+            </div>
+          </div>
+          <button id="docRunBtn" type="button" class="primary" disabled>Run Diagnosis</button>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">3. Remediation Options</span>
+          </div>
+          <div class="advice-body" style="color:var(--muted);font-size:12.5px;">
+            <strong>Tier 1 (Recommended):</strong> Copy minimal per-device IOS commands from the
+            <strong>Minimal IOS Fixes</strong> tab and paste straight into <code>conf t</code>.
+          </div>
+          <div class="sec-note">
+            <strong>Tier 2 (Experimental):</strong> <em>Download Fixed .pkt</em> patches
+            <code>RUNNINGCONFIG</code>, <code>STARTUPCONFIG</code>, and PC IP fields directly in
+            the Packet Tracer XML and re-packs a <code>-fixed.pkt</code> file.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="pane">
+      <div class="status-bar">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="pill info" id="docStatusPill">AWAITING .PKT</span>
+          <span class="meta-line" id="docStatusCounts"></span>
+        </div>
+        <span class="meta-line" id="docMetaLine"></span>
+      </div>
+
+      <div class="tabs">
+        <div class="tab-group">
+          <button class="tab doc-tab active" data-doc="findings" type="button">
+            Findings & Trace <span id="docFaultBadge" class="tab-count err" style="display:none;">0</span>
+          </button>
+          <button class="tab doc-tab" data-doc="fixes" type="button">Minimal IOS Fixes</button>
+          <button class="tab doc-tab" data-doc="hostfixes" type="button">PC IP Fixes</button>
+        </div>
+      </div>
+
+      <div id="doc-findings" class="doc-panel active">
+        <div class="empty-state">
+          Upload a Packet Tracer <code>.pkt</code> (or decrypted <code>.xml</code>) file on the left
+          to inspect live router, switch, trunk, SVI, and PC configurations for faults.
+        </div>
+      </div>
+      <div id="doc-fixes" class="doc-panel">
+        <div class="empty-state">Run a diagnosis to generate minimal copy-paste IOS fixes.</div>
+      </div>
+      <div id="doc-hostfixes" class="doc-panel">
+        <div class="empty-state">Run a diagnosis to check for broken PC IP / gateway settings.</div>
+      </div>
+    </section>
+  </main>
+
   <script>
     const state = {
+      appMode: "studio", // "studio" | "doctor"
       filename: "campus.yaml",
       selectedDevice: null,
       lastResult: null,
@@ -747,7 +895,21 @@
           ssh_username: "admin",
         },
       },
+      doctor: {
+        file: null,
+        bytes: null,
+        filename: null,
+        lastReport: null,
+        selectedFixDevice: null,
+      },
     };
+
+    const wsStudio = document.getElementById("wsStudio");
+    const wsDoctor = document.getElementById("wsDoctor");
+    const modeStudioBtn = document.getElementById("modeStudioBtn");
+    const modeDoctorBtn = document.getElementById("modeDoctorBtn");
+    const studioToolbar = document.getElementById("studioToolbar");
+    const doctorToolbar = document.getElementById("doctorToolbar");
 
     const editor = document.getElementById("yamlEditor");
     const strictToggle = document.getElementById("strictToggle");
@@ -797,12 +959,29 @@
     const sshFields = document.getElementById("sshFields");
     const sshPwdWrap = document.getElementById("sshPwdWrap");
     const vtyPwdWrap = document.getElementById("vtyPwdWrap");
-
     const secEnable = document.getElementById("secEnable");
     const secConsole = document.getElementById("secConsole");
     const secSsh = document.getElementById("secSsh");
     const secVty = document.getElementById("secVty");
     const secVtpPassword = document.getElementById("secVtpPassword");
+
+    // Doctor elements
+    const docFileInput = document.getElementById("docFileInput");
+    const docDropInput = document.getElementById("docDropInput");
+    const docDropzone = document.getElementById("docDropzone");
+    const docFileMeta = document.getElementById("docFileMeta");
+    const docSymptom = document.getElementById("docSymptom");
+    const docPingFields = document.getElementById("docPingFields");
+    const docSourceHost = document.getElementById("docSourceHost");
+    const docTargetHost = document.getElementById("docTargetHost");
+    const docRunBtn = document.getElementById("docRunBtn");
+    const docPatchBtn = document.getElementById("docPatchBtn");
+    const docDownloadReportBtn = document.getElementById("docDownloadReportBtn");
+    const docOpenInStudioBtn = document.getElementById("docOpenInStudioBtn");
+    const docStatusPill = document.getElementById("docStatusPill");
+    const docStatusCounts = document.getElementById("docStatusCounts");
+    const docMetaLine = document.getElementById("docMetaLine");
+    const docFaultBadge = document.getElementById("docFaultBadge");
 
     function esc(text) {
       return String(text ?? "")
@@ -822,6 +1001,23 @@
       importBanner.classList.remove("visible");
     });
 
+    function setAppMode(mode) {
+      state.appMode = mode;
+      const isStudio = mode === "studio";
+      wsStudio.classList.toggle("active", isStudio);
+      wsDoctor.classList.toggle("active", !isStudio);
+      studioToolbar.style.display = isStudio ? "flex" : "none";
+      doctorToolbar.style.display = isStudio ? "none" : "flex";
+      modeStudioBtn.className = `mode-btn ${isStudio ? "active" : ""}`;
+      modeDoctorBtn.className = `mode-btn ${!isStudio ? "doc-active" : ""}`;
+      fileBadge.textContent = isStudio
+        ? state.filename
+        : (state.doctor.filename || "no .pkt loaded");
+    }
+
+    modeStudioBtn.addEventListener("click", () => setAppMode("studio"));
+    modeDoctorBtn.addEventListener("click", () => setAppMode("doctor"));
+
     async function copyText(text, btn) {
       const original = btn.textContent;
       try {
@@ -838,8 +1034,7 @@
       setTimeout(() => { btn.textContent = original; }, 1400);
     }
 
-    function downloadText(filename, content) {
-      const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+    function downloadBlob(filename, blob) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -850,36 +1045,270 @@
       URL.revokeObjectURL(url);
     }
 
+    function downloadText(filename, content) {
+      downloadBlob(filename, new Blob([content], { type: "text/plain;charset=utf-8" }));
+    }
+
     function switchLeft(name) {
-      document.querySelectorAll(".left-tab").forEach((b) => {
-        b.classList.toggle("active", b.dataset.left === name);
-      });
-      document.querySelectorAll(".left-panel").forEach((p) => {
-        p.classList.toggle("active", p.id === `left-${name}`);
-      });
+      document.querySelectorAll(".left-tab").forEach((b) => b.classList.toggle("active", b.dataset.left === name));
+      document.querySelectorAll(".left-panel").forEach((p) => p.classList.toggle("active", p.id === `left-${name}`));
     }
 
     function switchRight(name) {
-      document.querySelectorAll(".right-tab").forEach((b) => {
-        b.classList.toggle("active", b.dataset.tab === name);
-      });
-      document.querySelectorAll(".tab-panel").forEach((p) => {
-        p.classList.toggle("active", p.id === `tab-${name}`);
-      });
+      document.querySelectorAll(".right-tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+      document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${name}`));
     }
 
-    document.querySelectorAll(".left-tab").forEach((b) => {
-      b.addEventListener("click", () => switchLeft(b.dataset.left));
-    });
-    document.querySelectorAll(".right-tab").forEach((b) => {
-      b.addEventListener("click", () => switchRight(b.dataset.tab));
-    });
+    function switchDocTab(name) {
+      document.querySelectorAll(".doc-tab").forEach((b) => b.classList.toggle("active", b.dataset.doc === name));
+      document.querySelectorAll(".doc-panel").forEach((p) => p.classList.toggle("active", p.id === `doc-${name}`));
+    }
+
+    document.querySelectorAll(".left-tab").forEach((b) => b.addEventListener("click", () => switchLeft(b.dataset.left)));
+    document.querySelectorAll(".right-tab").forEach((b) => b.addEventListener("click", () => switchRight(b.dataset.tab)));
+    document.querySelectorAll(".doc-tab").forEach((b) => b.addEventListener("click", () => switchDocTab(b.dataset.doc)));
+
+    // ---------- Network Doctor ----------
+    function populateDoctorHosts(hosts) {
+      const prevSrc = docSourceHost.value;
+      const prevDst = docTargetHost.value;
+      if (!hosts.length) {
+        docSourceHost.innerHTML = `<option value="">(No PCs detected)</option>`;
+        docTargetHost.innerHTML = `<option value="">(No PCs detected)</option>`;
+        return;
+      }
+      const opts = hosts.map((h) => `<option value="${esc(h)}">${esc(h)}</option>`).join("");
+      docSourceHost.innerHTML = opts;
+      docTargetHost.innerHTML = opts;
+      docSourceHost.value = hosts.includes(prevSrc) ? prevSrc : hosts[0];
+      docTargetHost.value = hosts.includes(prevDst) ? prevDst : (hosts[1] || hosts[0]);
+    }
+
+    function renderDoctorReport(rep) {
+      state.doctor.lastReport = rep;
+      populateDoctorHosts(rep.hosts_available || []);
+
+      docStatusPill.className = `pill ${rep.healthy ? "ok" : "err"}`;
+      docStatusPill.textContent = rep.healthy ? "HEALTHY" : "ISSUES DETECTED";
+      docStatusCounts.textContent = `Critical: ${rep.critical_count}  ·  Warnings: ${rep.warning_count}`;
+      docMetaLine.textContent = `${rep.filename} · ${rep.devices_inspected} devices`;
+      docFileMeta.textContent = `${rep.filename} (${rep.devices_inspected} devices, ${rep.hosts_available.length} PCs)`;
+
+      const totalFaults = rep.critical_count + rep.warning_count;
+      if (totalFaults > 0) {
+        docFaultBadge.textContent = String(totalFaults);
+        docFaultBadge.style.display = "inline-block";
+      } else {
+        docFaultBadge.style.display = "none";
+      }
+
+      docDownloadReportBtn.disabled = false;
+      docPatchBtn.disabled = rep.healthy;
+
+      // Tab 1: Findings & Trace
+      const findingsEl = document.getElementById("doc-findings");
+      let traceHtml = "";
+      if (rep.trace && rep.trace.length) {
+        const tRows = rep.trace.map((h) => {
+          const cls = h.status === "OK" ? "ok" : (h.status === "FAIL" ? "err" : "warn");
+          return `
+            <tr>
+              <td class="mono">${esc(h.device)}</td>
+              <td><span class="pill ${cls}">${esc(h.status)}</span></td>
+              <td>${esc(h.detail)}</td>
+            </tr>`;
+        }).join("");
+        traceHtml = `
+          <h3 class="section-title">Packet Path Trace</h3>
+          <table>
+            <thead><tr><th>Hop / Device</th><th>Status</th><th>Detail</th></tr></thead>
+            <tbody>${tRows}</tbody>
+          </table>`;
+      }
+
+      if (!rep.findings.length) {
+        findingsEl.innerHTML = `
+          ${traceHtml}
+          <div class="empty-state" style="border-color:rgba(63,169,124,0.4);color:var(--ok);">
+            No configuration faults detected for <strong>${esc(rep.symptom)}</strong>.
+          </div>`;
+      } else {
+        const cards = rep.findings.map((f) => {
+          const cls = f.severity === "CRITICAL" ? "err" : "warn";
+          return `
+            <div class="advice-card">
+              <div class="advice-head">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <span class="pill ${cls}">${esc(f.code)} · ${esc(f.severity)}</span>
+                  <span class="advice-title">${esc(f.title)}</span>
+                </div>
+                <span class="badge">${esc(f.device)}</span>
+              </div>
+              <div class="advice-body"><strong>Cause:</strong> ${esc(f.explanation)}</div>
+              <div class="advice-rec"><strong>Fix:</strong> ${esc(f.how_to_fix)}</div>
+            </div>`;
+        }).join("");
+        findingsEl.innerHTML = `${traceHtml}<h3 class="section-title">Root-Cause Findings</h3>${cards}`;
+      }
+
+      // Tab 2: Minimal IOS Fixes
+      const fixesEl = document.getElementById("doc-fixes");
+      const remMap = rep.remediation_by_device || {};
+      const fixDevs = Object.keys(remMap);
+      if (!fixDevs.length) {
+        fixesEl.innerHTML = `<div class="empty-state">No IOS device fixes required.</div>`;
+      } else {
+        if (!state.doctor.selectedFixDevice || !remMap[state.doctor.selectedFixDevice]) {
+          state.doctor.selectedFixDevice = fixDevs[0];
+        }
+        const activeDev = state.doctor.selectedFixDevice;
+        const activeScript = remMap[activeDev];
+        const pills = fixDevs.map((d) =>
+          `<button type="button" class="device-pill ${d === activeDev ? "active" : ""}" data-fdev="${esc(d)}">${esc(d)}</button>`
+        ).join("");
+        fixesEl.innerHTML = `
+          <div class="device-bar">
+            <div class="device-pills">${pills}</div>
+            <button type="button" id="copyDocFixBtn" class="primary">Copy ${esc(activeDev)} Fix</button>
+          </div>
+          <pre class="config-view">${esc(activeScript)}</pre>`;
+        fixesEl.querySelectorAll(".device-pill").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state.doctor.selectedFixDevice = btn.dataset.fdev;
+            renderDoctorReport(rep);
+          });
+        });
+        document.getElementById("copyDocFixBtn").addEventListener("click", (e) => {
+          copyText(activeScript, e.currentTarget);
+        });
+      }
+
+      // Tab 3: PC IP Fixes
+      const hfEl = document.getElementById("doc-hostfixes");
+      const hfixes = rep.host_fixes || [];
+      if (!hfixes.length) {
+        hfEl.innerHTML = `<div class="empty-state">No PC / host IP fixes required.</div>`;
+      } else {
+        const rows = hfixes.map((hf, idx) => `
+          <tr>
+            <td class="mono">${esc(hf.host)}</td>
+            <td class="mono" style="color:var(--ok);">${esc(hf.ip_address)}</td>
+            <td class="mono">${esc(hf.subnet_mask)}</td>
+            <td class="mono">${esc(hf.gateway)}</td>
+            <td>${esc(hf.reason)}</td>
+            <td><button type="button" class="small copy-hf" data-idx="${idx}">Copy</button></td>
+          </tr>`).join("");
+        hfEl.innerHTML = `
+          <h3 class="section-title">Corrected PC / Host IPv4 Settings</h3>
+          <table>
+            <thead><tr><th>Host</th><th>IP Address</th><th>Subnet Mask</th><th>Default Gateway</th><th>Reason</th><th></th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>`;
+        hfEl.querySelectorAll(".copy-hf").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const hf = hfixes[Number(btn.dataset.idx)];
+            copyText(`IP: ${hf.ip_address}\nMask: ${hf.subnet_mask}\nGateway: ${hf.gateway}`, btn);
+          });
+        });
+      }
+    }
+
+    function doctorQueryParams() {
+      const qs = new URLSearchParams({
+        filename: state.doctor.filename || "lab.pkt",
+        symptom: docSymptom.value,
+      });
+      if (docSymptom.value === "ping_failure") {
+        if (docSourceHost.value) qs.set("source", docSourceHost.value);
+        if (docTargetHost.value) qs.set("target", docTargetHost.value);
+      }
+      return qs.toString();
+    }
+
+    async function runDoctorDiagnosis() {
+      if (!state.doctor.bytes) return;
+      docRunBtn.disabled = true;
+      try {
+        const res = await fetch(`/api/doctor/diagnose?${doctorQueryParams()}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/octet-stream" },
+          body: state.doctor.bytes,
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showBanner(data.detail || "Diagnosis failed.", true);
+          return;
+        }
+        renderDoctorReport(data);
+      } finally {
+        docRunBtn.disabled = false;
+      }
+    }
+
+    async function loadDoctorFile(file) {
+      if (!file) return;
+      state.doctor.file = file;
+      state.doctor.filename = file.name;
+      state.doctor.bytes = await file.arrayBuffer();
+      fileBadge.textContent = file.name;
+      docRunBtn.disabled = false;
+      docOpenInStudioBtn.disabled = false;
+      await runDoctorDiagnosis();
+    }
+
+    function wireDoctorEvents() {
+      docFileInput.addEventListener("change", (e) => loadDoctorFile(e.target.files[0]));
+      docDropInput.addEventListener("change", (e) => loadDoctorFile(e.target.files[0]));
+      docSymptom.addEventListener("change", () => {
+        docPingFields.style.display = docSymptom.value === "ping_failure" ? "grid" : "none";
+        if (state.doctor.bytes) runDoctorDiagnosis();
+      });
+      docSourceHost.addEventListener("change", () => { if (state.doctor.bytes) runDoctorDiagnosis(); });
+      docTargetHost.addEventListener("change", () => { if (state.doctor.bytes) runDoctorDiagnosis(); });
+      docRunBtn.addEventListener("click", runDoctorDiagnosis);
+
+      docDownloadReportBtn.addEventListener("click", () => {
+        const rep = state.doctor.lastReport;
+        if (!rep) return;
+        const base = (rep.filename || "lab").replace(/\.[^.]+$/, "");
+        downloadText(`${base}-doctor-report.md`, rep.report_markdown);
+      });
+
+      docPatchBtn.addEventListener("click", async () => {
+        if (!state.doctor.bytes) return;
+        docPatchBtn.disabled = true;
+        try {
+          const res = await fetch(`/api/doctor/patch?${doctorQueryParams()}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/octet-stream" },
+            body: state.doctor.bytes,
+          });
+          if (!res.ok) {
+            const err = await res.json();
+            showBanner(err.detail || "Patching failed.", true);
+            return;
+          }
+          const blob = await res.blob();
+          const disp = res.headers.get("Content-Disposition") || "";
+          const m = disp.match(/filename="([^"]+)"/);
+          downloadBlob(m ? m[1] : "fixed.pkt", blob);
+          showBanner("Downloaded experimental patched .pkt file. Verify in Packet Tracer.");
+        } finally {
+          docPatchBtn.disabled = Boolean(state.doctor.lastReport?.healthy);
+        }
+      });
+
+      docOpenInStudioBtn.addEventListener("click", () => {
+        if (!state.doctor.file) return;
+        setAppMode("studio");
+        importPktFile(state.doctor.file);
+      });
+    }
 
     // ---------- Interactive Design Editor ----------
     function renderDesignControls() {
       if (!state.design) return;
       const d = state.design;
-
       desBase.value = d.network.base;
       desGwPos.value = d.network.gateway_position;
 
@@ -908,25 +1337,15 @@
 
       desVlanList.querySelectorAll(".vlan-row").forEach((row) => {
         const idx = Number(row.dataset.vidx);
-        row.querySelector(".v-id").addEventListener("change", (e) => {
-          d.vlans[idx].id = Number(e.target.value) || 10;
-          renderDesignControls();
-        });
-        row.querySelector(".v-name").addEventListener("change", (e) => {
-          d.vlans[idx].name = e.target.value.trim();
-          renderDesignControls();
-        });
-        row.querySelector(".v-hosts").addEventListener("change", (e) => {
-          d.vlans[idx].hosts = Math.max(0, Number(e.target.value) || 0);
-        });
+        row.querySelector(".v-id").addEventListener("change", (e) => { d.vlans[idx].id = Number(e.target.value) || 10; renderDesignControls(); });
+        row.querySelector(".v-name").addEventListener("change", (e) => { d.vlans[idx].name = e.target.value.trim(); renderDesignControls(); });
+        row.querySelector(".v-hosts").addEventListener("change", (e) => { d.vlans[idx].hosts = Math.max(0, Number(e.target.value) || 0); });
         row.querySelector(".v-routed").addEventListener("change", (e) => {
           d.vlans[idx].routed = e.target.checked;
           if (!e.target.checked) { d.vlans[idx].hosts = 0; d.vlans[idx].subnet = ""; }
           renderDesignControls();
         });
-        row.querySelector(".v-subnet").addEventListener("change", (e) => {
-          d.vlans[idx].subnet = e.target.value.trim();
-        });
+        row.querySelector(".v-subnet").addEventListener("change", (e) => { d.vlans[idx].subnet = e.target.value.trim(); });
         row.querySelector(".v-del").addEventListener("click", () => {
           if (d.vlans.length <= 1) return;
           d.vlans.splice(idx, 1);
@@ -974,8 +1393,7 @@
       desSwitchList.querySelectorAll(".add-port-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
           const sIdx = Number(btn.dataset.sidx);
-          const defaultVlan = d.vlans.find((v) => v.routed && v.id !== d.network.management_vlan)?.id
-            || d.vlans[0].id;
+          const defaultVlan = d.vlans.find((v) => v.routed && v.id !== d.network.management_vlan)?.id || d.vlans[0].id;
           d.switches[sIdx].access_ports.push({ ports: "FastEthernet0/1", vlan: defaultVlan, description: "" });
           renderDesignControls();
         });
@@ -985,7 +1403,6 @@
     async function pushDesignUpdate(overrideDesign, { clearIncompatiblePins = false } = {}) {
       const d = overrideDesign || state.design;
       if (!d) return;
-
       const body = {
         yaml: editor.value,
         network: {
@@ -1001,16 +1418,11 @@
           routed: Boolean(v.routed),
           subnet: v.subnet ? v.subnet.trim() : null,
         })),
-        device_ports: d.switches.map((sw) => ({
-          name: sw.name,
-          access_ports: sw.access_ports,
-        })),
+        device_ports: d.switches.map((sw) => ({ name: sw.name, access_ports: sw.access_ports })),
         sync_trunks: desSyncTrunks.checked,
         clear_incompatible_pins: clearIncompatiblePins,
       };
-      if (overrideDesign) {
-        body.network = overrideDesign.network;
-      }
+      if (overrideDesign) body.network = overrideDesign.network;
 
       const res = await fetch("/api/update-design", {
         method: "POST",
@@ -1030,12 +1442,9 @@
     async function applyAdvisorAction(action) {
       if (!state.design || !action) return;
       const clone = JSON.parse(JSON.stringify(state.design));
-
       if (action.kind === "set_base") {
         clone.network.base = action.params.base;
-        await pushDesignUpdate(clone, {
-          clearIncompatiblePins: Boolean(action.params.clear_incompatible_pins),
-        });
+        await pushDesignUpdate(clone, { clearIncompatiblePins: Boolean(action.params.clear_incompatible_pins) });
       } else if (action.kind === "set_vlan_hosts") {
         const target = clone.vlans.find((v) => v.id === action.params.vlan_id);
         if (target) {
@@ -1052,22 +1461,13 @@
         const usedIds = new Set(state.design.vlans.map((v) => v.id));
         let nextId = 10;
         while (usedIds.has(nextId)) nextId += 10;
-        state.design.vlans.push({
-          id: nextId,
-          name: `VLAN_${nextId}`,
-          hosts: 25,
-          routed: true,
-          subnet: "",
-        });
+        state.design.vlans.push({ id: nextId, name: `VLAN_${nextId}`, hosts: 25, routed: true, subnet: "" });
         renderDesignControls();
       });
-
-      document.getElementById("applyDesignBtn").addEventListener("click", () => {
-        pushDesignUpdate(null);
-      });
+      document.getElementById("applyDesignBtn").addEventListener("click", () => pushDesignUpdate(null));
     }
 
-    // ---------- Wizard (STP / VTP / Hardening) ----------
+    // ---------- Wizard ----------
     function readSecrets() {
       return {
         enable_secret: secEnable.value || null,
@@ -1079,11 +1479,7 @@
     }
 
     function buildAnalyzePayload() {
-      const payload = {
-        yaml: editor.value,
-        strict: strictToggle.checked,
-        secrets: readSecrets(),
-      };
+      const payload = { yaml: editor.value, strict: strictToggle.checked, secrets: readSecrets() };
       if (state.wizardDirty) {
         payload.stp = state.wizard.stp;
         payload.vtp = state.wizard.vtp;
@@ -1099,21 +1495,14 @@
       }
       const topName = state.rankings[0].switch_name;
       const effectiveSelected = selectedValue === "auto" ? topName : selectedValue;
-
       container.innerHTML = state.rankings.map((r, idx) => {
-        const isTop = idx === 0;
-        const isSelected = effectiveSelected === r.switch_name;
-        const badge = isTop ? `<span class="rec-tag">Recommended</span>` : "";
+        const badge = idx === 0 ? `<span class="rec-tag">Recommended</span>` : "";
         return `
-          <div class="rank-option ${isSelected ? "selected" : ""}" data-sw="${esc(r.switch_name)}">
-            <div class="rank-left">
-              <span class="rank-name">#${r.rank} ${esc(r.switch_name)}</span>
-              ${badge}
-            </div>
+          <div class="rank-option ${effectiveSelected === r.switch_name ? "selected" : ""}" data-sw="${esc(r.switch_name)}">
+            <div class="rank-left"><span class="rank-name">#${r.rank} ${esc(r.switch_name)}</span>${badge}</div>
             <span class="rank-reason">${esc(r.reason)}</span>
           </div>`;
       }).join("");
-
       container.querySelectorAll(".rank-option").forEach((el) => {
         el.addEventListener("click", () => onSelect(el.dataset.sw));
       });
@@ -1180,12 +1569,9 @@
       hardBanner.value = w.hardening.banner_motd || "";
       hardSshDomain.value = w.hardening.ssh_domain || "";
       hardSshUser.value = w.hardening.ssh_username || "";
-
-      const isSsh = w.hardening.vty_transport === "ssh";
-      const isTelnet = w.hardening.vty_transport === "telnet";
-      sshFields.style.display = isSsh ? "grid" : "none";
-      sshPwdWrap.style.display = isSsh ? "flex" : "none";
-      vtyPwdWrap.style.display = isTelnet ? "flex" : "none";
+      sshFields.style.display = w.hardening.vty_transport === "ssh" ? "grid" : "none";
+      sshPwdWrap.style.display = w.hardening.vty_transport === "ssh" ? "flex" : "none";
+      vtyPwdWrap.style.display = w.hardening.vty_transport === "telnet" ? "flex" : "none";
     }
 
     function wireWizardEvents() {
@@ -1216,10 +1602,7 @@
       hardBanner.addEventListener("change", () => { state.wizardDirty = true; state.wizard.hardening.banner_motd = hardBanner.value.trim() || null; runAnalyze(); });
       hardSshDomain.addEventListener("change", () => { state.wizardDirty = true; state.wizard.hardening.ssh_domain = hardSshDomain.value.trim() || null; runAnalyze(); });
       hardSshUser.addEventListener("change", () => { state.wizardDirty = true; state.wizard.hardening.ssh_username = hardSshUser.value.trim() || null; runAnalyze(); });
-
-      [secEnable, secConsole, secSsh, secVty, secVtpPassword].forEach((input) => {
-        input.addEventListener("change", () => runAnalyze());
-      });
+      [secEnable, secConsole, secSsh, secVty, secVtpPassword].forEach((input) => input.addEventListener("change", () => runAnalyze()));
 
       document.getElementById("wizardApplyBtn").addEventListener("click", () => {
         state.wizardDirty = true;
@@ -1236,12 +1619,7 @@
         const res = await fetch("/api/sync-yaml", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            yaml: editor.value,
-            stp: state.wizard.stp,
-            vtp: state.wizard.vtp,
-            hardening: state.wizard.hardening,
-          }),
+          body: JSON.stringify({ yaml: editor.value, stp: state.wizard.stp, vtp: state.wizard.vtp, hardening: state.wizard.hardening }),
         });
         if (res.ok) {
           const data = await res.json();
@@ -1255,35 +1633,21 @@
       });
     }
 
-    // ---------- Right Pane Renderers ----------
+    // ---------- Studio Right Pane Renderers ----------
     function renderConfigs(result) {
       const container = document.getElementById("tab-configs");
       const configs = result.configs || {};
       const devices = Object.keys(configs);
-
-      if (result.schema_error) {
-        container.innerHTML = `<div class="schema-err">${esc(result.schema_error)}</div>`;
-        return;
-      }
+      if (result.schema_error) { container.innerHTML = `<div class="schema-err">${esc(result.schema_error)}</div>`; return; }
       if (!devices.length) {
-        container.innerHTML = `
-          <div class="empty-state">
-            Configuration generation is blocked until validation passes.
-            Check the <strong>Validation</strong> tab to review errors.
-          </div>`;
+        container.innerHTML = `<div class="empty-state">Configuration generation is blocked until validation passes.</div>`;
         return;
       }
-
-      if (!state.selectedDevice || !configs[state.selectedDevice]) {
-        state.selectedDevice = devices[0];
-      }
-
+      if (!state.selectedDevice || !configs[state.selectedDevice]) state.selectedDevice = devices[0];
       const activeCfg = configs[state.selectedDevice];
-      const pillsHtml = devices.map((dev) => {
-        const active = dev === state.selectedDevice ? "active" : "";
-        return `<button type="button" class="device-pill ${active}" data-dev="${esc(dev)}">${esc(dev)}.cfg</button>`;
-      }).join("");
-
+      const pillsHtml = devices.map((dev) =>
+        `<button type="button" class="device-pill ${dev === state.selectedDevice ? "active" : ""}" data-dev="${esc(dev)}">${esc(dev)}.cfg</button>`
+      ).join("");
       container.innerHTML = `
         <div class="device-bar">
           <div class="device-pills">${pillsHtml}</div>
@@ -1292,37 +1656,25 @@
             <button type="button" id="dlCfgBtn">Download .cfg</button>
           </div>
         </div>
-        <pre class="config-view">${esc(activeCfg)}</pre>
-      `;
-
-      container.querySelectorAll(".device-pill").forEach((btn) => {
-        btn.addEventListener("click", () => { state.selectedDevice = btn.dataset.dev; renderConfigs(result); });
-      });
+        <pre class="config-view">${esc(activeCfg)}</pre>`;
+      container.querySelectorAll(".device-pill").forEach((btn) => btn.addEventListener("click", () => { state.selectedDevice = btn.dataset.dev; renderConfigs(result); }));
       document.getElementById("copyCfgBtn").addEventListener("click", (e) => copyText(activeCfg, e.currentTarget));
       document.getElementById("dlCfgBtn").addEventListener("click", () => downloadText(`${state.selectedDevice}.cfg`, activeCfg));
     }
 
     function renderPlan(result) {
       const container = document.getElementById("tab-plan");
-      if (!result.plan) {
-        container.innerHTML = `<div class="empty-state">Addressing plan unavailable until schema and pre-plan errors are resolved.</div>`;
-        return;
-      }
-
+      if (!result.plan) { container.innerHTML = `<div class="empty-state">Addressing plan unavailable until errors are resolved.</div>`; return; }
       const p = result.plan;
-      const vlanRows = p.vlans.map((v) => {
-        const utilClass = v.utilization_pct !== null && v.utilization_pct > 80 ? "util-high" : "";
-        return `
-          <tr>
-            <td class="mono">${esc(v.id)}</td><td>${esc(v.name)}</td><td>${esc(v.role)}</td>
-            <td class="mono">${esc(v.subnet || "—")}</td><td class="mono">${esc(v.netmask || "—")}</td>
-            <td class="mono">${esc(v.gateway || "—")}</td><td class="mono">${esc(v.usable_range || "—")}</td>
-            <td class="mono">${v.required_ips !== null ? `${v.required_ips} / ${v.usable_count}` : "—"}</td>
-            <td class="mono ${utilClass}">${v.utilization_pct !== null ? `${v.utilization_pct}%` : "—"}</td>
-            <td>${esc(v.source || "—")}</td>
-          </tr>`;
-      }).join("");
-
+      const vlanRows = p.vlans.map((v) => `
+        <tr>
+          <td class="mono">${esc(v.id)}</td><td>${esc(v.name)}</td><td>${esc(v.role)}</td>
+          <td class="mono">${esc(v.subnet || "—")}</td><td class="mono">${esc(v.netmask || "—")}</td>
+          <td class="mono">${esc(v.gateway || "—")}</td><td class="mono">${esc(v.usable_range || "—")}</td>
+          <td class="mono">${v.required_ips !== null ? `${v.required_ips} / ${v.usable_count}` : "—"}</td>
+          <td class="mono ${v.utilization_pct !== null && v.utilization_pct > 80 ? "util-high" : ""}">${v.utilization_pct !== null ? `${v.utilization_pct}%` : "—"}</td>
+          <td>${esc(v.source || "—")}</td>
+        </tr>`).join("");
       let swHtml = "";
       if (p.switches.length) {
         const swRows = p.switches.map((s) => `
@@ -1334,51 +1686,27 @@
           </tr>`).join("");
         swHtml = `
           <h3 class="section-title">Switch Management & Roles</h3>
-          <table>
-            <thead><tr><th>Switch</th><th>Model</th><th>VLAN</th><th>IP Address</th><th>Mask</th><th>Gateway</th><th>STP Root</th><th>VTP</th></tr></thead>
-            <tbody>${swRows}</tbody>
-          </table>`;
+          <table><thead><tr><th>Switch</th><th>Model</th><th>VLAN</th><th>IP Address</th><th>Mask</th><th>Gateway</th><th>STP Root</th><th>VTP</th></tr></thead><tbody>${swRows}</tbody></table>`;
       }
-
       container.innerHTML = `
         <h3 class="section-title">VLSM Subnets (${esc(p.base_network)} · gateway: ${esc(p.gateway_position)})</h3>
-        <table>
-          <thead><tr><th>VLAN</th><th>Name</th><th>Role</th><th>Subnet</th><th>Mask</th><th>Gateway</th><th>Usable Range</th><th>Req / Cap</th><th>Util</th><th>Source</th></tr></thead>
-          <tbody>${vlanRows}</tbody>
-        </table>
-        ${swHtml}
-      `;
+        <table><thead><tr><th>VLAN</th><th>Name</th><th>Role</th><th>Subnet</th><th>Mask</th><th>Gateway</th><th>Usable Range</th><th>Req / Cap</th><th>Util</th><th>Source</th></tr></thead><tbody>${vlanRows}</tbody></table>
+        ${swHtml}`;
     }
 
     function renderAdvisor(result) {
       const container = document.getElementById("tab-advisor");
       const adv = result.advice;
-      if (!adv) {
-        advisorCountBadge.style.display = "none";
-        container.innerHTML = `<div class="empty-state">Advisor runs once schema and pre-plan errors are resolved.</div>`;
-        return;
-      }
-
-      if (adv.count > 0) {
-        advisorCountBadge.textContent = String(adv.count);
-        advisorCountBadge.style.display = "inline-block";
-      } else {
-        advisorCountBadge.style.display = "none";
-      }
-
+      if (!adv) { advisorCountBadge.style.display = "none"; container.innerHTML = `<div class="empty-state">Advisor runs once errors are resolved.</div>`; return; }
+      advisorCountBadge.style.display = adv.count > 0 ? "inline-block" : "none";
+      advisorCountBadge.textContent = String(adv.count);
       if (!adv.items.length) {
-        container.innerHTML = `
-          <div class="empty-state" style="border-color:rgba(63,169,124,0.4);color:var(--ok);">
-            Addressing looks clean and right-sized (${adv.total_required_ips} IPs required, RFC 1918 compliant).
-          </div>`;
+        container.innerHTML = `<div class="empty-state" style="border-color:rgba(63,169,124,0.4);color:var(--ok);">Addressing looks clean and right-sized (${adv.total_required_ips} IPs required, RFC 1918 compliant).</div>`;
         return;
       }
-
       const pillMap = { HIGH: "err", MEDIUM: "warn", INFO: "info" };
       container.innerHTML = `
-        <h3 class="section-title">
-          Design Recommendations (${adv.total_required_ips} IPs needed · Suggested min base: /${adv.recommended_base_prefix})
-        </h3>
+        <h3 class="section-title">Design Recommendations (${adv.total_required_ips} IPs needed · Suggested min base: /${adv.recommended_base_prefix})</h3>
         ${adv.items.map((item, idx) => `
           <div class="advice-card">
             <div class="advice-head">
@@ -1391,26 +1719,16 @@
             <div class="advice-body"><strong>Why:</strong> ${esc(item.why)}</div>
             <div class="advice-rec"><strong>Better:</strong> ${esc(item.recommendation)}</div>
             ${item.tradeoff ? `<div class="advice-tradeoff">Tradeoff: ${esc(item.tradeoff)}</div>` : ""}
-          </div>
-        `).join("")}
-      `;
-
+          </div>`).join("")}`;
       container.querySelectorAll(".adv-apply").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const item = adv.items[Number(btn.dataset.aidx)];
-          applyAdvisorAction(item.action);
-        });
+        btn.addEventListener("click", () => applyAdvisorAction(adv.items[Number(btn.dataset.aidx)].action));
       });
     }
 
     function renderHostGuide(result) {
       const container = document.getElementById("tab-hosts");
       const guides = result.plan && result.plan.host_guides ? result.plan.host_guides : [];
-      if (!guides.length) {
-        container.innerHTML = `<div class="empty-state">No routed switch access ports available for end-host (PC) addressing.</div>`;
-        return;
-      }
-
+      if (!guides.length) { container.innerHTML = `<div class="empty-state">No routed switch access ports available for PC addressing.</div>`; return; }
       const rows = guides.map((g, idx) => `
         <tr>
           <td class="mono">${esc(g.switch_name)}</td><td class="mono">${esc(g.ports)}</td>
@@ -1420,14 +1738,9 @@
           <td class="mono">${esc(g.usable_host_range)}</td>
           <td><button type="button" class="small copy-pc" data-idx="${idx}">Copy</button></td>
         </tr>`).join("");
-
       container.innerHTML = `
-        <h3 class="section-title">PC / End-Host Static IP Cheat Sheet (Skips Router Gateway & Switch SVIs)</h3>
-        <table>
-          <thead><tr><th>Switch</th><th>Ports</th><th>VLAN</th><th>Label</th><th>Sample PC IP</th><th>Subnet Mask</th><th>Default Gateway</th><th>Available Range</th><th></th></tr></thead>
-          <tbody>${rows}</tbody>
-        </table>`;
-
+        <h3 class="section-title">PC / End-Host Static IP Cheat Sheet</h3>
+        <table><thead><tr><th>Switch</th><th>Ports</th><th>VLAN</th><th>Label</th><th>Sample PC IP</th><th>Subnet Mask</th><th>Default Gateway</th><th>Available Range</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
       container.querySelectorAll(".copy-pc").forEach((btn) => {
         btn.addEventListener("click", () => {
           const g = guides[Number(btn.dataset.idx)];
@@ -1438,33 +1751,17 @@
 
     function renderValidation(result) {
       const container = document.getElementById("tab-validation");
-      if (result.schema_error) {
-        container.innerHTML = `<div class="schema-err">${esc(result.schema_error)}</div>`;
-        return;
-      }
+      if (result.schema_error) { container.innerHTML = `<div class="schema-err">${esc(result.schema_error)}</div>`; return; }
       const v = result.validation;
-      if (!v || !v.findings.length) {
-        container.innerHTML = `<div class="empty-state">No errors or warnings detected.</div>`;
-        return;
-      }
-
-      const rows = v.findings.map((f) => {
-        const cls = f.severity === "ERROR" ? "err" : "warn";
-        return `
-          <tr>
-            <td class="mono">${esc(f.code)}</td>
-            <td><span class="pill ${cls}">${esc(f.severity)}</span></td>
-            <td class="mono">${esc(f.target)}</td>
-            <td>${esc(f.message)}</td>
-            <td style="color:var(--muted)">${esc(f.hint || "—")}</td>
-          </tr>`;
-      }).join("");
-
-      container.innerHTML = `
-        <table>
-          <thead><tr><th>Code</th><th>Severity</th><th>Target</th><th>Message</th><th>Hint</th></tr></thead>
-          <tbody>${rows}</tbody>
-        </table>`;
+      if (!v || !v.findings.length) { container.innerHTML = `<div class="empty-state">No errors or warnings detected.</div>`; return; }
+      const rows = v.findings.map((f) => `
+        <tr>
+          <td class="mono">${esc(f.code)}</td>
+          <td><span class="pill ${f.severity === "ERROR" ? "err" : "warn"}">${esc(f.severity)}</span></td>
+          <td class="mono">${esc(f.target)}</td><td>${esc(f.message)}</td>
+          <td style="color:var(--muted)">${esc(f.hint || "—")}</td>
+        </tr>`).join("");
+      container.innerHTML = `<table><thead><tr><th>Code</th><th>Severity</th><th>Target</th><th>Message</th><th>Hint</th></tr></thead><tbody>${rows}</tbody></table>`;
     }
 
     function renderResult(result) {
@@ -1472,7 +1769,6 @@
       if (result.rankings && result.rankings.length) state.rankings = result.rankings;
       if (result.design) state.design = result.design;
       if (result.wizard && !state.wizardDirty) state.wizard = result.wizard;
-
       renderDesignControls();
       renderWizardControls();
 
@@ -1487,18 +1783,14 @@
         statusPill.className = `pill ${v.passed ? "ok" : "err"}`;
         statusPill.textContent = v.passed ? "PASSED" : "FAILED";
         statusCounts.textContent = `Errors: ${v.error_count}  ·  Warnings: ${v.warning_count}`;
-        projectMeta.textContent = result.plan
-          ? `${result.project_name} · ${result.plan.base_network}`
-          : (result.project_name || "");
+        projectMeta.textContent = result.plan ? `${result.project_name} · ${result.plan.base_network}` : (result.project_name || "");
         exportBtn.disabled = !v.passed;
       }
-
       renderConfigs(result);
       renderPlan(result);
       renderAdvisor(result);
       renderHostGuide(result);
       renderValidation(result);
-
       if (result.status !== "passed") switchRight("validation");
     }
 
@@ -1510,8 +1802,7 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(buildAnalyzePayload()),
         });
-        const data = await res.json();
-        renderResult(data);
+        renderResult(await res.json());
       } finally {
         analyzeBtn.disabled = false;
       }
@@ -1528,16 +1819,8 @@
         if (!res.ok) { await runAnalyze(); return; }
         const blob = await res.blob();
         const disp = res.headers.get("Content-Disposition") || "";
-        const match = disp.match(/filename="([^"]+)"/);
-        const filename = match ? match[1] : "vlanforge-bundle.zip";
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
+        const m = disp.match(/filename="([^"]+)"/);
+        downloadBlob(m ? m[1] : "vlanforge-bundle.zip", blob);
       } finally {
         exportBtn.disabled = !(state.lastResult && state.lastResult.status === "passed");
       }
@@ -1553,19 +1836,16 @@
         });
         const data = await res.json();
         if (!res.ok) { showBanner(data.detail || "Failed to import Packet Tracer file.", true); return; }
-
         state.filename = data.filename;
         state.wizardDirty = false;
         fileBadge.textContent = data.filename;
         editor.value = data.yaml;
-
         const s = data.summary;
         const noteSuffix = s.notes.length ? ` · Notes: ${s.notes.join(" ")}` : "";
         showBanner(
           `Imported ${file.name}: ${s.routers.length} router(s), ${s.switches.length} switch(es), ` +
-          `${s.hosts.length} host(s), ${s.trunk_count} trunk(s). Customize VLANs & base CIDR in Design, or check Advisor.${noteSuffix}`
+          `${s.hosts.length} host(s), ${s.trunk_count} trunk(s).${noteSuffix}`
         );
-
         await runAnalyze();
         switchLeft("design");
         if (state.lastResult?.advice?.count > 0) switchRight("advisor");
@@ -1584,52 +1864,50 @@
       file.text().then((txt) => { editor.value = txt; runAnalyze(); });
     }
 
-    function handleIncomingFile(file) {
-      if (!file) return;
-      const lower = file.name.toLowerCase();
-      if (lower.endsWith(".pkt") || lower.endsWith(".pka") || lower.endsWith(".xml")) {
-        importPktFile(file);
-      } else {
-        loadYamlFile(file);
-      }
-    }
-
     pktInput.addEventListener("change", (e) => importPktFile(e.target.files[0]));
     fileInput.addEventListener("change", (e) => loadYamlFile(e.target.files[0]));
     saveYamlBtn.addEventListener("click", () => downloadText(state.filename, editor.value));
     analyzeBtn.addEventListener("click", runAnalyze);
     strictToggle.addEventListener("change", runAnalyze);
     exportBtn.addEventListener("click", exportBundle);
-
     editor.addEventListener("input", () => { state.wizardDirty = false; });
 
     editor.addEventListener("keydown", (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); runAnalyze(); }
+      else if (e.key === "Tab") {
         e.preventDefault();
-        runAnalyze();
-      } else if (e.key === "Tab") {
-        e.preventDefault();
-        const start = editor.selectionStart;
-        const end = editor.selectionEnd;
-        editor.value = editor.value.slice(0, start) + "  " + editor.value.slice(end);
-        editor.selectionStart = editor.selectionEnd = start + 2;
+        const s = editor.selectionStart, end = editor.selectionEnd;
+        editor.value = editor.value.slice(0, s) + "  " + editor.value.slice(end);
+        editor.selectionStart = editor.selectionEnd = s + 2;
       }
     });
 
     document.body.addEventListener("dragover", (e) => {
       e.preventDefault();
-      editor.classList.add("dragover");
+      if (state.appMode === "doctor") docDropzone.classList.add("dragover");
     });
-    document.body.addEventListener("dragleave", () => editor.classList.remove("dragover"));
+    document.body.addEventListener("dragleave", () => docDropzone.classList.remove("dragover"));
     document.body.addEventListener("drop", (e) => {
       e.preventDefault();
-      editor.classList.remove("dragover");
-      if (e.dataTransfer.files.length) handleIncomingFile(e.dataTransfer.files[0]);
+      docDropzone.classList.remove("dragover");
+      const file = e.dataTransfer.files[0];
+      if (!file) return;
+      if (state.appMode === "doctor") {
+        loadDoctorFile(file);
+      } else {
+        const lower = file.name.toLowerCase();
+        if (lower.endsWith(".pkt") || lower.endsWith(".pka") || lower.endsWith(".xml")) {
+          importPktFile(file);
+        } else {
+          loadYamlFile(file);
+        }
+      }
     });
 
     async function boot() {
       wireDesignEvents();
       wireWizardEvents();
+      wireDoctorEvents();
       const res = await fetch("/api/starter");
       const data = await res.json();
       versionBadge.textContent = `v${data.version}`;

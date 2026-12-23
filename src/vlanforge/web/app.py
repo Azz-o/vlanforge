@@ -1,4 +1,4 @@
-"""FastAPI application exposing VLANForge Designer, Advisor, Wizard, .pkt import, and export."""
+"""FastAPI application exposing VLANForge Designer, Advisor, Wizard, .pkt import, and Doctor."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import re
 import zipfile
 from ipaddress import IPv4Network
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 import yaml
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -16,8 +16,15 @@ from pydantic import BaseModel, ValidationError
 
 from vlanforge import __version__
 from vlanforge.advisor import AdviceReport, advise_project
+from vlanforge.doctor import DiagnosisReport, SymptomType, diagnose_topology, patch_pkt_bytes
 from vlanforge.generator import STARTER_PROJECT_YAML, generate_configs
-from vlanforge.importer import PktDecodeError, PktParseError, import_pkt_bytes
+from vlanforge.importer import (
+    PktDecodeError,
+    PktParseError,
+    decode_pkt_to_xml,
+    import_pkt_bytes,
+    parse_packet_tracer_xml,
+)
 from vlanforge.models import (
     DeviceHardeningConfig,
     ProjectConfig,
@@ -28,11 +35,16 @@ from vlanforge.models import (
     load_project_from_string,
 )
 from vlanforge.planner import ResolvedNetwork, rank_switches_for_core
-from vlanforge.reporting import render_plan_markdown, render_validation_markdown
+from vlanforge.reporting import (
+    render_doctor_markdown,
+    render_plan_markdown,
+    render_validation_markdown,
+)
 from vlanforge.validator import validate_project
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9_.-]+")
+VALID_SYMPTOMS = {"full_audit", "ping_failure", "trunk_issue", "mgmt_unreachable"}
 
 
 class AnalyzeRequest(BaseModel):
@@ -297,6 +309,49 @@ def _serialize_plan(resolved: ResolvedNetwork) -> dict[str, Any]:
     }
 
 
+def _serialize_doctor(report: DiagnosisReport, filename: str) -> dict[str, Any]:
+    return {
+        "filename": filename,
+        "symptom": report.symptom,
+        "healthy": report.healthy,
+        "critical_count": report.critical_count,
+        "warning_count": report.warning_count,
+        "devices_inspected": report.devices_inspected,
+        "hosts_available": list(report.hosts_available),
+        "source_host": report.source_host,
+        "target_host": report.target_host,
+        "trace": [
+            {"device": hop.device, "detail": hop.detail, "status": hop.status}
+            for hop in report.trace
+        ],
+        "findings": [
+            {
+                "code": f.code,
+                "severity": f.severity,
+                "device": f.device,
+                "title": f.title,
+                "explanation": f.explanation,
+                "how_to_fix": f.how_to_fix,
+                "has_cli_fix": bool(f.cli_fixes),
+                "has_host_fix": f.host_fix is not None,
+            }
+            for f in report.findings
+        ],
+        "remediation_by_device": report.remediation_by_device,
+        "host_fixes": [
+            {
+                "host": hf.host,
+                "ip_address": hf.ip_address,
+                "subnet_mask": hf.subnet_mask,
+                "gateway": hf.gateway,
+                "reason": hf.reason,
+            }
+            for hf in report.host_fixes
+        ],
+        "report_markdown": render_doctor_markdown(report, filename),
+    }
+
+
 def _safe_slug(name: str) -> str:
     cleaned = SAFE_FILENAME_RE.sub("-", name.strip()).strip("-")
     return cleaned or "vlanforge-project"
@@ -351,6 +406,73 @@ def create_app(
                 "notes": list(summary.notes),
             },
         }
+
+    @app.post("/api/doctor/diagnose")
+    async def doctor_diagnose_endpoint(
+        request: Request,
+        filename: str = Query(default="lab.pkt"),
+        symptom: str = Query(default="full_audit"),
+        source: str | None = Query(default=None),
+        target: str | None = Query(default=None),
+    ) -> dict[str, Any]:
+        """Run Network Doctor on an uploaded .pkt/.xml topology and return root causes + fixes."""
+        if symptom not in VALID_SYMPTOMS:
+            raise HTTPException(status_code=400, detail=f"Invalid symptom '{symptom}'.")
+
+        raw_bytes = await request.body()
+        if not raw_bytes:
+            raise HTTPException(status_code=400, detail="Uploaded file is empty.")
+
+        try:
+            xml_text = decode_pkt_to_xml(raw_bytes)
+            topology = parse_packet_tracer_xml(xml_text)
+        except (PktDecodeError, PktParseError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+        report = diagnose_topology(
+            topology,
+            symptom=cast(SymptomType, symptom),
+            source_host=source or None,
+            target_host=target or None,
+        )
+        return _serialize_doctor(report, filename)
+
+    @app.post("/api/doctor/patch")
+    async def doctor_patch_endpoint(
+        request: Request,
+        filename: str = Query(default="lab.pkt"),
+        symptom: str = Query(default="full_audit"),
+        source: str | None = Query(default=None),
+        target: str | None = Query(default=None),
+    ) -> Response:
+        """Apply Network Doctor remediations to a .pkt/.xml file and return a patched .pkt."""
+        if symptom not in VALID_SYMPTOMS:
+            raise HTTPException(status_code=400, detail=f"Invalid symptom '{symptom}'.")
+
+        raw_bytes = await request.body()
+        if not raw_bytes:
+            raise HTTPException(status_code=400, detail="Uploaded file is empty.")
+
+        try:
+            xml_text = decode_pkt_to_xml(raw_bytes)
+            topology = parse_packet_tracer_xml(xml_text)
+        except (PktDecodeError, PktParseError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+        report = diagnose_topology(
+            topology,
+            symptom=cast(SymptomType, symptom),
+            source_host=source or None,
+            target_host=target or None,
+        )
+        patched = patch_pkt_bytes(xml_text, report)
+        stem = _safe_slug(Path(filename).stem)
+        headers = {"Content-Disposition": f'attachment; filename="{stem}-fixed.pkt"'}
+        return Response(
+            content=patched,
+            media_type="application/octet-stream",
+            headers=headers,
+        )
 
     @app.post("/api/update-design")
     def update_design(payload: UpdateDesignRequest) -> dict[str, str]:
