@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, cast
 
 import typer
 from rich.console import Console
@@ -7,22 +7,33 @@ from rich.table import Table
 
 from vlanforge import __version__
 from vlanforge.advisor import advise_project
+from vlanforge.doctor import SymptomType, diagnose_topology, patch_pkt_bytes
 from vlanforge.generator import (
     STARTER_PROJECT_YAML,
     GenerationError,
     write_generation_bundle,
 )
-from vlanforge.importer import PktDecodeError, PktParseError, import_pkt_bytes
+from vlanforge.importer import (
+    PktDecodeError,
+    PktParseError,
+    decode_pkt_to_xml,
+    import_pkt_bytes,
+    parse_packet_tracer_xml,
+)
 from vlanforge.models import ProjectLoadError, load_project
 from vlanforge.planner import PlanningError, build_plan
 from vlanforge.reporting import (
     render_advice_markdown,
     render_advice_rich,
+    render_doctor_markdown,
+    render_doctor_rich,
     render_plan_markdown,
     render_plan_rich,
     render_validation_rich,
 )
 from vlanforge.validator import validate_project
+
+VALID_SYMPTOMS = {"full_audit", "ping_failure", "trunk_issue", "mgmt_unreachable"}
 
 app = typer.Typer(
     name="vlanforge",
@@ -111,6 +122,78 @@ def import_pkt(
     )
     for note in summary.notes:
         console.print(f"[yellow]Note:[/yellow] {note}")
+
+
+@app.command()
+def doctor(
+    file: Annotated[Path, typer.Argument(help="Path to a broken Packet Tracer .pkt or .xml file.")],
+    symptom: Annotated[
+        str,
+        typer.Option(
+            "--symptom",
+            "-s",
+            help="Symptom: full_audit, ping_failure, trunk_issue, or mgmt_unreachable.",
+        ),
+    ] = "full_audit",
+    source: Annotated[
+        str | None,
+        typer.Option("--source", help="Source host name for ping_failure trace."),
+    ] = None,
+    target: Annotated[
+        str | None,
+        typer.Option("--target", help="Target host name for ping_failure trace."),
+    ] = None,
+    output_format: Annotated[
+        str,
+        typer.Option("--format", "-f", help="Output format: table or md."),
+    ] = "table",
+    fix_out: Annotated[
+        Path | None,
+        typer.Option("--fix-out", help="Write experimental patched .pkt file to this path."),
+    ] = None,
+) -> None:
+    """Troubleshoot a Packet Tracer topology and generate minimal IOS/PC fixes."""
+    if symptom not in VALID_SYMPTOMS:
+        allowed = ", ".join(sorted(VALID_SYMPTOMS))
+        typer.echo(f"Invalid symptom '{symptom}'. Expected: {allowed}.", err=True)
+        raise typer.Exit(code=2)
+
+    fmt = output_format.lower()
+    if fmt not in {"table", "md"}:
+        typer.echo(f"Invalid format '{output_format}'. Expected 'table' or 'md'.", err=True)
+        raise typer.Exit(code=2)
+
+    if not file.is_file():
+        typer.echo(f"File not found: {file}", err=True)
+        raise typer.Exit(code=2)
+
+    try:
+        xml_text = decode_pkt_to_xml(file.read_bytes())
+        topology = parse_packet_tracer_xml(xml_text)
+    except (PktDecodeError, PktParseError, OSError) as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=2) from exc
+
+    report = diagnose_topology(
+        topology,
+        symptom=cast(SymptomType, symptom),
+        source_host=source,
+        target_host=target,
+    )
+
+    if fmt == "md":
+        typer.echo(render_doctor_markdown(report, file.name), nl=False)
+    else:
+        render_doctor_rich(report, file.name, Console())
+
+    if fix_out is not None:
+        patched = patch_pkt_bytes(xml_text, report)
+        fix_out.parent.mkdir(parents=True, exist_ok=True)
+        fix_out.write_bytes(patched)
+        Console().print(f"\n[yellow]Experimental patched .pkt written ->[/yellow] {fix_out}")
+
+    if not report.healthy:
+        raise typer.Exit(code=1)
 
 
 @app.command()
