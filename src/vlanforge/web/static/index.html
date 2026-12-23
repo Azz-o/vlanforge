@@ -1,0 +1,776 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VLANForge Studio</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --surface: #161920;
+      --surface-alt: #1d212b;
+      --border: #2a2f3a;
+      --text: #f1f3f5;
+      --muted: #939cad;
+      --accent: #e05252;
+      --accent-dim: rgba(224, 82, 82, 0.14);
+      --ok: #3fa97c;
+      --ok-dim: rgba(63, 169, 124, 0.14);
+      --warn: #e0a458;
+      --warn-dim: rgba(224, 164, 88, 0.14);
+      --mono: "JetBrains Mono", "Cascadia Code", "Fira Code", Consolas, monospace;
+      --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 20px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .brand .dot {
+      color: var(--accent);
+    }
+
+    .badge {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    button, .file-btn {
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text);
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      padding: 7px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    button:hover, .file-btn:hover {
+      border-color: #464e5f;
+      background: #242936;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    button.primary {
+      background: var(--text);
+      color: #0f1115;
+      border-color: var(--text);
+      font-weight: 600;
+    }
+
+    button.primary:hover:not(:disabled) {
+      background: #dce1e8;
+    }
+
+    button.accent {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+
+    button.accent:hover:not(:disabled) {
+      background: #c84444;
+    }
+
+    .toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--muted);
+      font-size: 13px;
+      padding: 0 6px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .toggle input { accent-color: var(--accent); cursor: pointer; }
+
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(360px, 44%) 1fr;
+      min-height: 0;
+    }
+
+    .pane {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .pane-left {
+      border-right: 1px solid var(--border);
+      background: var(--bg);
+    }
+
+    .pane-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .pane-header .hint {
+      text-transform: none;
+      letter-spacing: 0;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+
+    #yamlEditor {
+      flex: 1;
+      width: 100%;
+      border: 0;
+      outline: none;
+      resize: none;
+      padding: 16px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.55;
+      tab-size: 2;
+    }
+
+    #yamlEditor.dragover {
+      box-shadow: inset 0 0 0 2px var(--accent);
+    }
+
+    .status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .pill.ok { background: var(--ok-dim); color: var(--ok); }
+    .pill.err { background: var(--accent-dim); color: var(--accent); }
+    .pill.warn { background: var(--warn-dim); color: var(--warn); }
+
+    .tabs {
+      display: flex;
+      gap: 4px;
+      padding: 8px 16px 0;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .tab {
+      background: transparent;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      border-radius: 0;
+      color: var(--muted);
+      padding: 8px 12px;
+      font-size: 13px;
+    }
+
+    .tab:hover {
+      background: transparent;
+      color: var(--text);
+    }
+
+    .tab.active {
+      color: var(--text);
+      border-bottom-color: var(--accent);
+    }
+
+    .tab-panel {
+      flex: 1;
+      overflow: auto;
+      padding: 16px;
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    .device-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .device-pills {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .device-pill.active {
+      background: var(--text);
+      color: #0f1115;
+      border-color: var(--text);
+      font-weight: 600;
+    }
+
+    pre.config-view {
+      margin: 0;
+      padding: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      line-height: 1.55;
+      overflow: auto;
+      color: var(--text);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      font-size: 12.5px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--surface-alt);
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    tr:last-child td { border-bottom: 0; }
+    td.mono { font-family: var(--mono); white-space: nowrap; }
+    td.util-high { color: var(--warn); font-weight: 600; }
+
+    h3.section-title {
+      margin: 4px 0 10px;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    .empty-state {
+      padding: 24px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .schema-err {
+      white-space: pre-wrap;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      color: var(--accent);
+      background: var(--accent-dim);
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      padding: 14px;
+    }
+
+    .meta-line {
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+
+    @media (max-width: 900px) {
+      body { overflow: auto; height: auto; }
+      main { grid-template-columns: 1fr; }
+      .pane-left { border-right: 0; border-bottom: 1px solid var(--border); min-height: 360px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>VLANFORGE<span class="dot">.</span></h1>
+      <span class="badge" id="versionBadge">studio</span>
+      <span class="badge" id="fileBadge">campus.yaml</span>
+    </div>
+    <div class="toolbar">
+      <label class="file-btn">
+        Load .yaml
+        <input type="file" id="fileInput" accept=".yaml,.yml" hidden />
+      </label>
+      <button id="saveYamlBtn" type="button">Save .yaml</button>
+      <label class="toggle">
+        <input type="checkbox" id="strictToggle" />
+        Strict
+      </label>
+      <button id="analyzeBtn" class="primary" type="button">Analyze</button>
+      <button id="exportBtn" class="accent" type="button" disabled>Download .zip</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="pane pane-left">
+      <div class="pane-header">
+        <span>Project YAML</span>
+        <span class="hint">Drop .yaml file or press Ctrl+Enter</span>
+      </div>
+      <textarea id="yamlEditor" spellcheck="false"></textarea>
+    </section>
+
+    <section class="pane">
+      <div class="status-bar">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="pill" id="statusPill">Loading...</span>
+          <span class="meta-line" id="statusCounts"></span>
+        </div>
+        <span class="meta-line" id="projectMeta"></span>
+      </div>
+
+      <div class="tabs">
+        <button class="tab active" data-tab="configs" type="button">Device Configs</button>
+        <button class="tab" data-tab="plan" type="button">Addressing Plan</button>
+        <button class="tab" data-tab="validation" type="button">Validation</button>
+      </div>
+
+      <div id="tab-configs" class="tab-panel active"></div>
+      <div id="tab-plan" class="tab-panel"></div>
+      <div id="tab-validation" class="tab-panel"></div>
+    </section>
+  </main>
+
+  <script>
+    const state = {
+      filename: "campus.yaml",
+      selectedDevice: null,
+      lastResult: null,
+    };
+
+    const editor = document.getElementById("yamlEditor");
+    const strictToggle = document.getElementById("strictToggle");
+    const analyzeBtn = document.getElementById("analyzeBtn");
+    const exportBtn = document.getElementById("exportBtn");
+    const fileInput = document.getElementById("fileInput");
+    const saveYamlBtn = document.getElementById("saveYamlBtn");
+    const fileBadge = document.getElementById("fileBadge");
+    const versionBadge = document.getElementById("versionBadge");
+    const statusPill = document.getElementById("statusPill");
+    const statusCounts = document.getElementById("statusCounts");
+    const projectMeta = document.getElementById("projectMeta");
+
+    function esc(text) {
+      return String(text ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    async function copyText(text, btn) {
+      const original = btn.textContent;
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        const tmp = document.createElement("textarea");
+        tmp.value = text;
+        document.body.appendChild(tmp);
+        tmp.select();
+        document.execCommand("copy");
+        document.body.removeChild(tmp);
+      }
+      btn.textContent = "Copied!";
+      setTimeout(() => { btn.textContent = original; }, 1400);
+    }
+
+    function downloadText(filename, content) {
+      const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function switchTab(name) {
+      document.querySelectorAll(".tab").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.tab === name);
+      });
+      document.querySelectorAll(".tab-panel").forEach((panel) => {
+        panel.classList.toggle("active", panel.id === `tab-${name}`);
+      });
+    }
+
+    document.querySelectorAll(".tab").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    function renderConfigs(result) {
+      const container = document.getElementById("tab-configs");
+      const configs = result.configs || {};
+      const devices = Object.keys(configs);
+
+      if (result.schema_error) {
+        container.innerHTML = `<div class="schema-err">${esc(result.schema_error)}</div>`;
+        return;
+      }
+
+      if (!devices.length) {
+        container.innerHTML = `
+          <div class="empty-state">
+            Configuration generation is blocked until validation passes.
+            Check the <strong>Validation</strong> tab to review errors.
+          </div>`;
+        return;
+      }
+
+      if (!state.selectedDevice || !configs[state.selectedDevice]) {
+        state.selectedDevice = devices[0];
+      }
+
+      const activeCfg = configs[state.selectedDevice];
+      const pillsHtml = devices.map((dev) => {
+        const active = dev === state.selectedDevice ? "active" : "";
+        return `<button type="button" class="device-pill ${active}" data-dev="${esc(dev)}">${esc(dev)}.cfg</button>`;
+      }).join("");
+
+      container.innerHTML = `
+        <div class="device-bar">
+          <div class="device-pills">${pillsHtml}</div>
+          <div style="display:flex;gap:8px;">
+            <button type="button" id="copyCfgBtn" class="primary">Copy ${esc(state.selectedDevice)}.cfg</button>
+            <button type="button" id="dlCfgBtn">Download .cfg</button>
+          </div>
+        </div>
+        <pre class="config-view">${esc(activeCfg)}</pre>
+      `;
+
+      container.querySelectorAll(".device-pill").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.selectedDevice = btn.dataset.dev;
+          renderConfigs(result);
+        });
+      });
+
+      document.getElementById("copyCfgBtn").addEventListener("click", (e) => {
+        copyText(activeCfg, e.currentTarget);
+      });
+
+      document.getElementById("dlCfgBtn").addEventListener("click", () => {
+        downloadText(`${state.selectedDevice}.cfg`, activeCfg);
+      });
+    }
+
+    function renderPlan(result) {
+      const container = document.getElementById("tab-plan");
+      if (!result.plan) {
+        container.innerHTML = `
+          <div class="empty-state">
+            Addressing plan is unavailable until schema and pre-plan errors are resolved.
+          </div>`;
+        return;
+      }
+
+      const p = result.plan;
+      const vlanRows = p.vlans.map((v) => {
+        const utilClass = v.utilization_pct !== null && v.utilization_pct > 80 ? "util-high" : "";
+        return `
+          <tr>
+            <td class="mono">${esc(v.id)}</td>
+            <td>${esc(v.name)}</td>
+            <td>${esc(v.role)}</td>
+            <td class="mono">${esc(v.subnet || "—")}</td>
+            <td class="mono">${esc(v.netmask || "—")}</td>
+            <td class="mono">${esc(v.gateway || "—")}</td>
+            <td class="mono">${esc(v.usable_range || "—")}</td>
+            <td class="mono">${v.required_ips !== null ? `${v.required_ips} / ${v.usable_count}` : "—"}</td>
+            <td class="mono ${utilClass}">${v.utilization_pct !== null ? `${v.utilization_pct}%` : "—"}</td>
+            <td>${esc(v.source || "—")}</td>
+          </tr>`;
+      }).join("");
+
+      let swHtml = "";
+      if (p.switches.length) {
+        const swRows = p.switches.map((s) => `
+          <tr>
+            <td class="mono">${esc(s.name)}</td>
+            <td class="mono">${esc(s.model)}</td>
+            <td class="mono">${esc(s.vlan_id)}</td>
+            <td class="mono">${esc(s.ip_address)}</td>
+            <td class="mono">${esc(s.netmask)}</td>
+            <td class="mono">${esc(s.default_gateway)}</td>
+            <td>${esc(s.source)}</td>
+          </tr>`).join("");
+        swHtml = `
+          <h3 class="section-title">Switch Management Addressing</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Switch</th><th>Model</th><th>VLAN</th>
+                <th>IP Address</th><th>Mask</th><th>Gateway</th><th>Source</th>
+              </tr>
+            </thead>
+            <tbody>${swRows}</tbody>
+          </table>`;
+      }
+
+      container.innerHTML = `
+        <h3 class="section-title">VLSM Subnets (${esc(p.base_network)} · gateway: ${esc(p.gateway_position)})</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>VLAN</th><th>Name</th><th>Role</th><th>Subnet</th><th>Mask</th>
+              <th>Gateway</th><th>Usable Range</th><th>Req / Cap</th><th>Util</th><th>Source</th>
+            </tr>
+          </thead>
+          <tbody>${vlanRows}</tbody>
+        </table>
+        ${swHtml}
+      `;
+    }
+
+    function renderValidation(result) {
+      const container = document.getElementById("tab-validation");
+      if (result.schema_error) {
+        container.innerHTML = `<div class="schema-err">${esc(result.schema_error)}</div>`;
+        return;
+      }
+
+      const v = result.validation;
+      if (!v || !v.findings.length) {
+        container.innerHTML = `<div class="empty-state">No errors or warnings detected.</div>`;
+        return;
+      }
+
+      const rows = v.findings.map((f) => {
+        const cls = f.severity === "ERROR" ? "err" : "warn";
+        return `
+          <tr>
+            <td class="mono">${esc(f.code)}</td>
+            <td><span class="pill ${cls}">${esc(f.severity)}</span></td>
+            <td class="mono">${esc(f.target)}</td>
+            <td>${esc(f.message)}</td>
+            <td style="color:var(--muted)">${esc(f.hint || "—")}</td>
+          </tr>`;
+      }).join("");
+
+      container.innerHTML = `
+        <table>
+          <thead>
+            <tr><th>Code</th><th>Severity</th><th>Target</th><th>Message</th><th>Hint</th></tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>`;
+    }
+
+    function renderResult(result) {
+      state.lastResult = result;
+      if (result.status === "schema_error") {
+        statusPill.className = "pill err";
+        statusPill.textContent = "SCHEMA ERROR";
+        statusCounts.textContent = "";
+        projectMeta.textContent = "";
+        exportBtn.disabled = true;
+      } else {
+        const v = result.validation;
+        statusPill.className = `pill ${v.passed ? "ok" : "err"}`;
+        statusPill.textContent = v.passed ? "PASSED" : "FAILED";
+        statusCounts.textContent = `Errors: ${v.error_count}  ·  Warnings: ${v.warning_count}`;
+        projectMeta.textContent = result.plan
+          ? `${result.project_name} · ${result.plan.base_network}`
+          : (result.project_name || "");
+        exportBtn.disabled = !v.passed;
+      }
+
+      renderConfigs(result);
+      renderPlan(result);
+      renderValidation(result);
+
+      if (result.status !== "passed") {
+        switchTab("validation");
+      }
+    }
+
+    async function runAnalyze() {
+      analyzeBtn.disabled = true;
+      try {
+        const res = await fetch("/api/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ yaml: editor.value, strict: strictToggle.checked }),
+        });
+        const data = await res.json();
+        renderResult(data);
+      } finally {
+        analyzeBtn.disabled = false;
+      }
+    }
+
+    async function exportBundle() {
+      exportBtn.disabled = true;
+      try {
+        const res = await fetch("/api/export", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ yaml: editor.value, strict: strictToggle.checked }),
+        });
+        if (!res.ok) {
+          await runAnalyze();
+          return;
+        }
+        const blob = await res.blob();
+        const disp = res.headers.get("Content-Disposition") || "";
+        const match = disp.match(/filename="([^"]+)"/);
+        const filename = match ? match[1] : "vlanforge-bundle.zip";
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      } finally {
+        exportBtn.disabled = !(state.lastResult && state.lastResult.status === "passed");
+      }
+    }
+
+    function loadYamlFile(file) {
+      if (!file) return;
+      state.filename = file.name;
+      fileBadge.textContent = file.name;
+      file.text().then((txt) => {
+        editor.value = txt;
+        runAnalyze();
+      });
+    }
+
+    fileInput.addEventListener("change", (e) => loadYamlFile(e.target.files[0]));
+    saveYamlBtn.addEventListener("click", () => downloadText(state.filename, editor.value));
+    analyzeBtn.addEventListener("click", runAnalyze);
+    strictToggle.addEventListener("change", runAnalyze);
+    exportBtn.addEventListener("click", exportBundle);
+
+    editor.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        e.preventDefault();
+        runAnalyze();
+      } else if (e.key === "Tab") {
+        e.preventDefault();
+        const start = editor.selectionStart;
+        const end = editor.selectionEnd;
+        editor.value = editor.value.slice(0, start) + "  " + editor.value.slice(end);
+        editor.selectionStart = editor.selectionEnd = start + 2;
+      }
+    });
+
+    editor.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      editor.classList.add("dragover");
+    });
+    editor.addEventListener("dragleave", () => editor.classList.remove("dragover"));
+    editor.addEventListener("drop", (e) => {
+      e.preventDefault();
+      editor.classList.remove("dragover");
+      if (e.dataTransfer.files.length) loadYamlFile(e.dataTransfer.files[0]);
+    });
+
+    async function boot() {
+      const res = await fetch("/api/starter");
+      const data = await res.json();
+      versionBadge.textContent = `v${data.version}`;
+      state.filename = data.filename || "campus.yaml";
+      fileBadge.textContent = state.filename;
+      editor.value = data.yaml;
+      await runAnalyze();
+    }
+
+    boot();
+  </script>
+</body>
+</html>
+

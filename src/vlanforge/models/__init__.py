@@ -1,7 +1,7 @@
 """Data models, hardware profiles, interface parsers, and project loader."""
 
 from vlanforge.models.hardware import HARDWARE_PROFILES, HardwareProfile, get_hardware_profile
-from vlanforge.models.loader import ProjectLoadError, load_project
+from vlanforge.models.loader import ProjectLoadError, load_project, load_project_from_string
 from vlanforge.models.ports import (
     PortRange,
     compress_ports,
@@ -43,6 +43,7 @@ __all__ = [
     "expand_port_spec",
     "get_hardware_profile",
     "load_project",
+    "load_project_from_string",
     "normalize_port",
     "parse_endpoint",
 ]

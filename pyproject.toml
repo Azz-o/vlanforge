@@ -17,7 +17,12 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+web = [
+    "fastapi>=0.111.0",
+    "uvicorn>=0.30.0",
+]
 dev = [
+    "httpx>=0.27.0",
     "pytest>=8.2.0",
     "ruff>=0.6.0",
 ]
@@ -29,7 +34,7 @@ vlanforge = "vlanforge.cli.main:app"
 where = ["src"]
 
 [tool.setuptools.package-data]
-vlanforge = ["generator/templates/*.j2"]
+vlanforge = ["generator/templates/*.j2", "web/static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

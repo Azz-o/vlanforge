@@ -173,3 +173,45 @@ def generate(
         table.add_row(artifact.kind, str(artifact.path))
     console.print(table)
 
+
+@app.command()
+def web(
+    file: Annotated[
+        Path | None,
+        typer.Argument(help="Optional YAML project file to preload in the editor."),
+    ] = None,
+    host: Annotated[
+        str,
+        typer.Option("--host", help="Bind host address."),
+    ] = "127.0.0.1",
+    port: Annotated[
+        int,
+        typer.Option("--port", "-p", help="Bind port number."),
+    ] = 8000,
+) -> None:
+    """Launch the local VLANForge Web Studio in your browser."""
+    try:
+        import uvicorn
+
+        from vlanforge.web import create_app
+    except ImportError as exc:
+        typer.echo(
+            'Web UI dependencies are not installed. Run: pip install -e ".[web]"',
+            err=True,
+        )
+        raise typer.Exit(code=2) from exc
+
+    initial_yaml: str | None = None
+    initial_filename = "campus.yaml"
+    if file is not None:
+        if not file.is_file():
+            typer.echo(f"Project file not found: {file}", err=True)
+            raise typer.Exit(code=2)
+        initial_yaml = file.read_text(encoding="utf-8")
+        initial_filename = file.name
+
+    console = Console()
+    console.print(f"[bold green]VLANForge Web Studio[/bold green] -> http://{host}:{port}")
+    web_app = create_app(initial_yaml=initial_yaml, initial_filename=initial_filename)
+    uvicorn.run(web_app, host=host, port=port, log_level="warning")
+
