@@ -2,8 +2,12 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
+from rich.console import Console
 
 from vlanforge import __version__
+from vlanforge.models import ProjectLoadError, load_project
+from vlanforge.planner import PlanningError, build_plan
+from vlanforge.reporting import render_plan_markdown, render_plan_rich
 
 app = typer.Typer(
     name="vlanforge",
@@ -63,7 +67,28 @@ def plan(
     ] = "table",
 ) -> None:
     """Compute and display the VLSM addressing and switch management plan."""
-    typer.echo(f"[stub] plan -> {file} (format={output_format})")
+    fmt = output_format.lower()
+    if fmt not in {"table", "md"}:
+        typer.echo(f"Invalid format '{output_format}'. Expected 'table' or 'md'.", err=True)
+        raise typer.Exit(code=2)
+
+    try:
+        project = load_project(file)
+    except ProjectLoadError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=2) from exc
+
+    try:
+        resolved = build_plan(project)
+    except PlanningError as exc:
+        prefix = f"[{exc.code}] " if exc.code else ""
+        typer.echo(f"{prefix}{exc.message}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    if fmt == "md":
+        typer.echo(render_plan_markdown(resolved), nl=False)
+    else:
+        render_plan_rich(resolved, Console())
 
 
 @app.command()
