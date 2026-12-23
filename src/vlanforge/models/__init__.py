@@ -12,6 +12,7 @@ from vlanforge.models.ports import (
 from vlanforge.models.schema import (
     AccessPortGroup,
     DeviceConfig,
+    DeviceHardeningConfig,
     EndpointRef,
     LinkConfig,
     NetworkConfig,
@@ -19,14 +20,18 @@ from vlanforge.models.schema import (
     PortSecurityOverride,
     ProjectConfig,
     ProjectMetadata,
+    RuntimeSecrets,
     SecurityConfig,
+    StpConfig,
     VlanConfig,
+    VtpConfig,
 )
 
 __all__ = [
     "HARDWARE_PROFILES",
     "AccessPortGroup",
     "DeviceConfig",
+    "DeviceHardeningConfig",
     "EndpointRef",
     "HardwareProfile",
     "LinkConfig",
@@ -37,8 +42,11 @@ __all__ = [
     "ProjectConfig",
     "ProjectLoadError",
     "ProjectMetadata",
+    "RuntimeSecrets",
     "SecurityConfig",
+    "StpConfig",
     "VlanConfig",
+    "VtpConfig",
     "compress_ports",
     "expand_port_spec",
     "get_hardware_profile",

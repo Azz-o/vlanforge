@@ -60,9 +60,7 @@
       text-transform: uppercase;
     }
 
-    .brand .dot {
-      color: var(--accent);
-    }
+    .brand .dot { color: var(--accent); }
 
     .badge {
       font-family: var(--mono);
@@ -102,10 +100,7 @@
       background: #242936;
     }
 
-    button:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
 
     button.primary {
       background: var(--text);
@@ -114,9 +109,7 @@
       font-weight: 600;
     }
 
-    button.primary:hover:not(:disabled) {
-      background: #dce1e8;
-    }
+    button.primary:hover:not(:disabled) { background: #dce1e8; }
 
     button.accent {
       background: var(--accent);
@@ -125,9 +118,9 @@
       font-weight: 600;
     }
 
-    button.accent:hover:not(:disabled) {
-      background: #c84444;
-    }
+    button.accent:hover:not(:disabled) { background: #c84444; }
+
+    button.small { padding: 4px 9px; font-size: 12px; }
 
     .toggle {
       display: inline-flex;
@@ -145,7 +138,7 @@
     main {
       flex: 1;
       display: grid;
-      grid-template-columns: minmax(360px, 44%) 1fr;
+      grid-template-columns: minmax(380px, 44%) 1fr;
       min-height: 0;
     }
 
@@ -160,25 +153,40 @@
       background: var(--bg);
     }
 
-    .pane-header {
+    .tabs {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 10px 16px;
+      gap: 8px;
+      padding: 8px 16px 0;
       background: var(--surface);
       border-bottom: 1px solid var(--border);
-      font-size: 12px;
-      color: var(--muted);
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
     }
 
-    .pane-header .hint {
-      text-transform: none;
-      letter-spacing: 0;
-      font-family: var(--mono);
-      font-size: 11px;
+    .tab-group { display: flex; gap: 4px; }
+
+    .tab {
+      background: transparent;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      border-radius: 0;
+      color: var(--muted);
+      padding: 8px 12px;
+      font-size: 13px;
     }
+
+    .tab:hover { background: transparent; color: var(--text); }
+    .tab.active { color: var(--text); border-bottom-color: var(--accent); }
+
+    .left-panel, .tab-panel {
+      flex: 1;
+      overflow: auto;
+      display: none;
+      min-height: 0;
+    }
+
+    .left-panel.active { display: flex; flex-direction: column; }
+    .tab-panel.active { display: block; padding: 16px; }
 
     #yamlEditor {
       flex: 1;
@@ -195,8 +203,128 @@
       tab-size: 2;
     }
 
-    #yamlEditor.dragover {
-      box-shadow: inset 0 0 0 2px var(--accent);
+    #yamlEditor.dragover { box-shadow: inset 0 0 0 2px var(--accent); }
+
+    .wizard-scroll {
+      flex: 1;
+      overflow: auto;
+      padding: 14px 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .card-body { display: flex; flex-direction: column; gap: 10px; }
+    .card-body.dim { opacity: 0.45; pointer-events: none; }
+
+    .field-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .field { display: flex; flex-direction: column; gap: 4px; }
+
+    .field label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+
+    .field input, .field select {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 9px;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      outline: none;
+    }
+
+    .field input:focus, .field select:focus { border-color: var(--accent); }
+
+    .rank-list { display: flex; flex-direction: column; gap: 6px; }
+
+    .rank-option {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .rank-option:hover { border-color: #464e5f; }
+    .rank-option.selected { border-color: var(--accent); background: var(--accent-dim); }
+
+    .rank-left { display: flex; align-items: center; gap: 8px; }
+    .rank-name { font-family: var(--mono); font-weight: 600; font-size: 12.5px; }
+    .rank-reason { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+
+    .rec-tag {
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: var(--ok-dim);
+      color: var(--ok);
+      text-transform: uppercase;
+    }
+
+    .sec-note {
+      font-size: 11.5px;
+      color: var(--warn);
+      background: var(--warn-dim);
+      border: 1px solid rgba(224, 164, 88, 0.3);
+      border-radius: 6px;
+      padding: 7px 10px;
+    }
+
+    .check-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .wizard-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 16px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
     }
 
     .status-bar {
@@ -224,45 +352,6 @@
     .pill.err { background: var(--accent-dim); color: var(--accent); }
     .pill.warn { background: var(--warn-dim); color: var(--warn); }
 
-    .tabs {
-      display: flex;
-      gap: 4px;
-      padding: 8px 16px 0;
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-    }
-
-    .tab {
-      background: transparent;
-      border: 0;
-      border-bottom: 2px solid transparent;
-      border-radius: 0;
-      color: var(--muted);
-      padding: 8px 12px;
-      font-size: 13px;
-    }
-
-    .tab:hover {
-      background: transparent;
-      color: var(--text);
-    }
-
-    .tab.active {
-      color: var(--text);
-      border-bottom-color: var(--accent);
-    }
-
-    .tab-panel {
-      flex: 1;
-      overflow: auto;
-      padding: 16px;
-      display: none;
-    }
-
-    .tab-panel.active {
-      display: block;
-    }
-
     .device-bar {
       display: flex;
       align-items: center;
@@ -272,11 +361,7 @@
       flex-wrap: wrap;
     }
 
-    .device-pills {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
+    .device-pills { display: flex; gap: 6px; flex-wrap: wrap; }
 
     .device-pill.active {
       background: var(--text);
@@ -362,10 +447,10 @@
       font-size: 12px;
     }
 
-    @media (max-width: 900px) {
+    @media (max-width: 960px) {
       body { overflow: auto; height: auto; }
       main { grid-template-columns: 1fr; }
-      .pane-left { border-right: 0; border-bottom: 1px solid var(--border); min-height: 360px; }
+      .pane-left { border-right: 0; border-bottom: 1px solid var(--border); min-height: 420px; }
     }
   </style>
 </head>
@@ -393,11 +478,159 @@
 
   <main>
     <section class="pane pane-left">
-      <div class="pane-header">
-        <span>Project YAML</span>
-        <span class="hint">Drop .yaml file or press Ctrl+Enter</span>
+      <div class="tabs">
+        <div class="tab-group">
+          <button class="tab left-tab active" data-left="yaml" type="button">Project YAML</button>
+          <button class="tab left-tab" data-left="wizard" type="button">Config Wizard</button>
+        </div>
+        <span class="meta-line" style="padding-bottom:6px;font-size:11px;">Ctrl+Enter to run</span>
       </div>
-      <textarea id="yamlEditor" spellcheck="false"></textarea>
+
+      <div id="left-yaml" class="left-panel active">
+        <textarea id="yamlEditor" spellcheck="false"></textarea>
+      </div>
+
+      <div id="left-wizard" class="left-panel">
+        <div class="wizard-scroll">
+          <!-- STP Card -->
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">Spanning Tree (STP)</span>
+              <label class="toggle">
+                <input type="checkbox" id="stpEnabled" />
+                Enable
+              </label>
+            </div>
+            <div id="stpBody" class="card-body dim">
+              <div class="field">
+                <label for="stpMode">STP Mode</label>
+                <select id="stpMode">
+                  <option value="rapid-pvst">rapid-pvst (Recommended)</option>
+                  <option value="pvst">pvst</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Primary Root Bridge (Top = Recommended)</label>
+                <div id="stpPrimaryList" class="rank-list"></div>
+              </div>
+              <div class="field">
+                <label for="stpSecondary">Secondary Root Bridge</label>
+                <select id="stpSecondary"></select>
+              </div>
+            </div>
+          </div>
+
+          <!-- VTP Card -->
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">VTP Domain</span>
+              <label class="toggle">
+                <input type="checkbox" id="vtpEnabled" />
+                Enable
+              </label>
+            </div>
+            <div id="vtpBody" class="card-body dim">
+              <div class="field-grid">
+                <div class="field">
+                  <label for="vtpDomain">Domain Name</label>
+                  <input id="vtpDomain" type="text" placeholder="CAMPUS" />
+                </div>
+                <div class="field">
+                  <label for="vtpVersion">Version</label>
+                  <select id="vtpVersion">
+                    <option value="2">Version 2</option>
+                    <option value="1">Version 1</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field">
+                <label>VTP Server Switch (Top = Recommended)</label>
+                <div id="vtpServerList" class="rank-list"></div>
+              </div>
+              <div class="field">
+                <label>Transparent Mode Switches (Optional)</label>
+                <div id="vtpTransparentChecks" class="check-row"></div>
+              </div>
+              <div class="field">
+                <label for="secVtpPassword">VTP Password (Session Only)</label>
+                <input id="secVtpPassword" type="password" placeholder="Optional VTP password" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Hardening & Passwords Card -->
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">Device Hardening & Passwords</span>
+              <label class="toggle">
+                <input type="checkbox" id="hardEnabled" />
+                Enable
+              </label>
+            </div>
+            <div id="hardBody" class="card-body dim">
+              <div class="sec-note">
+                Passwords stay in browser memory and render directly into .cfg outputs.
+                They are never written to YAML.
+              </div>
+              <div class="field-grid">
+                <div class="field">
+                  <label for="hardVtyTransport">VTY Transport</label>
+                  <select id="hardVtyTransport">
+                    <option value="ssh">SSH v2 (Recommended)</option>
+                    <option value="telnet">Telnet</option>
+                    <option value="none">Disabled</option>
+                  </select>
+                </div>
+                <div class="field" style="justify-content:flex-end;">
+                  <label class="toggle" style="padding:7px 0;">
+                    <input type="checkbox" id="hardPwdEnc" checked />
+                    service password-encryption
+                  </label>
+                </div>
+              </div>
+              <div class="field">
+                <label for="hardBanner">Banner MOTD</label>
+                <input id="hardBanner" type="text" placeholder="Authorized personnel only" />
+              </div>
+              <div id="sshFields" class="field-grid">
+                <div class="field">
+                  <label for="hardSshDomain">IP Domain Name</label>
+                  <input id="hardSshDomain" type="text" placeholder="campus.local" />
+                </div>
+                <div class="field">
+                  <label for="hardSshUser">SSH Admin Username</label>
+                  <input id="hardSshUser" type="text" placeholder="admin" />
+                </div>
+              </div>
+              <div class="field-grid">
+                <div class="field">
+                  <label for="secEnable">Enable Secret</label>
+                  <input id="secEnable" type="password" placeholder="enable secret" />
+                </div>
+                <div class="field">
+                  <label for="secConsole">Console Password</label>
+                  <input id="secConsole" type="password" placeholder="line console 0" />
+                </div>
+              </div>
+              <div class="field-grid">
+                <div class="field" id="sshPwdWrap">
+                  <label for="secSsh">SSH User Secret</label>
+                  <input id="secSsh" type="password" placeholder="username secret" />
+                </div>
+                <div class="field" id="vtyPwdWrap" style="display:none;">
+                  <label for="secVty">VTY Password (Telnet)</label>
+                  <input id="secVty" type="password" placeholder="line vty password" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="wizard-footer">
+          <button id="syncYamlBtn" type="button">Write Wizard to YAML</button>
+          <button id="wizardApplyBtn" class="primary" type="button">Apply & Generate</button>
+        </div>
+      </div>
     </section>
 
     <section class="pane">
@@ -410,13 +643,17 @@
       </div>
 
       <div class="tabs">
-        <button class="tab active" data-tab="configs" type="button">Device Configs</button>
-        <button class="tab" data-tab="plan" type="button">Addressing Plan</button>
-        <button class="tab" data-tab="validation" type="button">Validation</button>
+        <div class="tab-group">
+          <button class="tab right-tab active" data-tab="configs" type="button">Device Configs</button>
+          <button class="tab right-tab" data-tab="plan" type="button">Addressing Plan</button>
+          <button class="tab right-tab" data-tab="hosts" type="button">PC Guide</button>
+          <button class="tab right-tab" data-tab="validation" type="button">Validation</button>
+        </div>
       </div>
 
       <div id="tab-configs" class="tab-panel active"></div>
       <div id="tab-plan" class="tab-panel"></div>
+      <div id="tab-hosts" class="tab-panel"></div>
       <div id="tab-validation" class="tab-panel"></div>
     </section>
   </main>
@@ -426,6 +663,20 @@
       filename: "campus.yaml",
       selectedDevice: null,
       lastResult: null,
+      rankings: [],
+      wizardDirty: false,
+      wizard: {
+        stp: { enabled: false, mode: "rapid-pvst", primary_root: "auto", secondary_root: "auto" },
+        vtp: { enabled: false, version: 2, domain: "CAMPUS", server: "auto", transparent_switches: [] },
+        hardening: {
+          enabled: false,
+          service_password_encryption: true,
+          banner_motd: "Authorized personnel only",
+          vty_transport: "ssh",
+          ssh_domain: "campus.local",
+          ssh_username: "admin",
+        },
+      },
     };
 
     const editor = document.getElementById("yamlEditor");
@@ -439,6 +690,37 @@
     const statusPill = document.getElementById("statusPill");
     const statusCounts = document.getElementById("statusCounts");
     const projectMeta = document.getElementById("projectMeta");
+
+    // Wizard elements
+    const stpEnabled = document.getElementById("stpEnabled");
+    const stpBody = document.getElementById("stpBody");
+    const stpMode = document.getElementById("stpMode");
+    const stpPrimaryList = document.getElementById("stpPrimaryList");
+    const stpSecondary = document.getElementById("stpSecondary");
+
+    const vtpEnabled = document.getElementById("vtpEnabled");
+    const vtpBody = document.getElementById("vtpBody");
+    const vtpDomain = document.getElementById("vtpDomain");
+    const vtpVersion = document.getElementById("vtpVersion");
+    const vtpServerList = document.getElementById("vtpServerList");
+    const vtpTransparentChecks = document.getElementById("vtpTransparentChecks");
+
+    const hardEnabled = document.getElementById("hardEnabled");
+    const hardBody = document.getElementById("hardBody");
+    const hardVtyTransport = document.getElementById("hardVtyTransport");
+    const hardPwdEnc = document.getElementById("hardPwdEnc");
+    const hardBanner = document.getElementById("hardBanner");
+    const hardSshDomain = document.getElementById("hardSshDomain");
+    const hardSshUser = document.getElementById("hardSshUser");
+    const sshFields = document.getElementById("sshFields");
+    const sshPwdWrap = document.getElementById("sshPwdWrap");
+    const vtyPwdWrap = document.getElementById("vtyPwdWrap");
+
+    const secEnable = document.getElementById("secEnable");
+    const secConsole = document.getElementById("secConsole");
+    const secSsh = document.getElementById("secSsh");
+    const secVty = document.getElementById("secVty");
+    const secVtpPassword = document.getElementById("secVtpPassword");
 
     function esc(text) {
       return String(text ?? "")
@@ -476,18 +758,265 @@
       URL.revokeObjectURL(url);
     }
 
-    function switchTab(name) {
-      document.querySelectorAll(".tab").forEach((btn) => {
-        btn.classList.toggle("active", btn.dataset.tab === name);
+    function switchLeft(name) {
+      document.querySelectorAll(".left-tab").forEach((b) => {
+        b.classList.toggle("active", b.dataset.left === name);
       });
-      document.querySelectorAll(".tab-panel").forEach((panel) => {
-        panel.classList.toggle("active", panel.id === `tab-${name}`);
+      document.querySelectorAll(".left-panel").forEach((p) => {
+        p.classList.toggle("active", p.id === `left-${name}`);
       });
     }
 
-    document.querySelectorAll(".tab").forEach((btn) => {
-      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    function switchRight(name) {
+      document.querySelectorAll(".right-tab").forEach((b) => {
+        b.classList.toggle("active", b.dataset.tab === name);
+      });
+      document.querySelectorAll(".tab-panel").forEach((p) => {
+        p.classList.toggle("active", p.id === `tab-${name}`);
+      });
+    }
+
+    document.querySelectorAll(".left-tab").forEach((b) => {
+      b.addEventListener("click", () => switchLeft(b.dataset.left));
     });
+    document.querySelectorAll(".right-tab").forEach((b) => {
+      b.addEventListener("click", () => switchRight(b.dataset.tab));
+    });
+
+    function readSecrets() {
+      return {
+        enable_secret: secEnable.value || null,
+        console_password: secConsole.value || null,
+        ssh_password: secSsh.value || null,
+        vty_password: secVty.value || null,
+        vtp_password: secVtpPassword.value || null,
+      };
+    }
+
+    function buildAnalyzePayload() {
+      const payload = {
+        yaml: editor.value,
+        strict: strictToggle.checked,
+        secrets: readSecrets(),
+      };
+      if (state.wizardDirty) {
+        payload.stp = state.wizard.stp;
+        payload.vtp = state.wizard.vtp;
+        payload.hardening = state.wizard.hardening;
+      }
+      return payload;
+    }
+
+    function renderRankedPicker(container, selectedValue, onSelect) {
+      if (!state.rankings.length) {
+        container.innerHTML = `<span class="meta-line">No switches detected yet.</span>`;
+        return;
+      }
+      const topName = state.rankings[0].switch_name;
+      const effectiveSelected = selectedValue === "auto" ? topName : selectedValue;
+
+      container.innerHTML = state.rankings.map((r, idx) => {
+        const isTop = idx === 0;
+        const isSelected = effectiveSelected === r.switch_name;
+        const badge = isTop ? `<span class="rec-tag">Recommended</span>` : "";
+        return `
+          <div class="rank-option ${isSelected ? "selected" : ""}" data-sw="${esc(r.switch_name)}">
+            <div class="rank-left">
+              <span class="rank-name">#${r.rank} ${esc(r.switch_name)}</span>
+              ${badge}
+            </div>
+            <span class="rank-reason">${esc(r.reason)}</span>
+          </div>`;
+      }).join("");
+
+      container.querySelectorAll(".rank-option").forEach((el) => {
+        el.addEventListener("click", () => onSelect(el.dataset.sw));
+      });
+    }
+
+    function renderWizardControls() {
+      const w = state.wizard;
+
+      stpEnabled.checked = w.stp.enabled;
+      stpBody.classList.toggle("dim", !w.stp.enabled);
+      stpMode.value = w.stp.mode;
+      renderRankedPicker(stpPrimaryList, w.stp.primary_root, (sw) => {
+        state.wizardDirty = true;
+        w.stp.primary_root = sw;
+        if (w.stp.secondary_root === sw) w.stp.secondary_root = "auto";
+        renderWizardControls();
+        runAnalyze();
+      });
+
+      // Secondary root dropdown with recommended #2 at top
+      const secOpts = [`<option value="auto">Auto (Recommended backup)</option>`, `<option value="none">None</option>`];
+      state.rankings.forEach((r) => {
+        const tag = r.recommended_role === "secondary" ? " ★ Recommended" : "";
+        secOpts.push(`<option value="${esc(r.switch_name)}">${esc(r.switch_name)}${tag} (${esc(r.reason)})</option>`);
+      });
+      stpSecondary.innerHTML = secOpts.join("");
+      stpSecondary.value = w.stp.secondary_root;
+
+      vtpEnabled.checked = w.vtp.enabled;
+      vtpBody.classList.toggle("dim", !w.vtp.enabled);
+      vtpDomain.value = w.vtp.domain || "";
+      vtpVersion.value = String(w.vtp.version);
+      renderRankedPicker(vtpServerList, w.vtp.server, (sw) => {
+        state.wizardDirty = true;
+        w.vtp.server = sw;
+        w.vtp.transparent_switches = (w.vtp.transparent_switches || []).filter((s) => s !== sw);
+        renderWizardControls();
+        runAnalyze();
+      });
+
+      const effServer = w.vtp.server === "auto" && state.rankings.length ? state.rankings[0].switch_name : w.vtp.server;
+      const transparentSet = new Set(w.vtp.transparent_switches || []);
+      vtpTransparentChecks.innerHTML = state.rankings
+        .filter((r) => r.switch_name !== effServer)
+        .map((r) => `
+          <label class="toggle" style="padding:2px 4px;">
+            <input type="checkbox" class="vtp-trans" value="${esc(r.switch_name)}" ${transparentSet.has(r.switch_name) ? "checked" : ""} />
+            ${esc(r.switch_name)}
+          </label>`)
+        .join("") || `<span class="meta-line">Add 2+ switches to set transparent peers.</span>`;
+
+      vtpTransparentChecks.querySelectorAll(".vtp-trans").forEach((cb) => {
+        cb.addEventListener("change", () => {
+          state.wizardDirty = true;
+          const next = new Set(w.vtp.transparent_switches || []);
+          if (cb.checked) next.add(cb.value); else next.delete(cb.value);
+          w.vtp.transparent_switches = Array.from(next);
+          runAnalyze();
+        });
+      });
+
+      hardEnabled.checked = w.hardening.enabled;
+      hardBody.classList.toggle("dim", !w.hardening.enabled);
+      hardVtyTransport.value = w.hardening.vty_transport;
+      hardPwdEnc.checked = w.hardening.service_password_encryption;
+      hardBanner.value = w.hardening.banner_motd || "";
+      hardSshDomain.value = w.hardening.ssh_domain || "";
+      hardSshUser.value = w.hardening.ssh_username || "";
+
+      const isSsh = w.hardening.vty_transport === "ssh";
+      const isTelnet = w.hardening.vty_transport === "telnet";
+      sshFields.style.display = isSsh ? "grid" : "none";
+      sshPwdWrap.style.display = isSsh ? "flex" : "none";
+      vtyPwdWrap.style.display = isTelnet ? "flex" : "none";
+    }
+
+    function wireWizardEvents() {
+      stpEnabled.addEventListener("change", () => {
+        state.wizardDirty = true;
+        state.wizard.stp.enabled = stpEnabled.checked;
+        renderWizardControls();
+        runAnalyze();
+      });
+      stpMode.addEventListener("change", () => {
+        state.wizardDirty = true;
+        state.wizard.stp.mode = stpMode.value;
+        runAnalyze();
+      });
+      stpSecondary.addEventListener("change", () => {
+        state.wizardDirty = true;
+        state.wizard.stp.secondary_root = stpSecondary.value;
+        runAnalyze();
+      });
+
+      vtpEnabled.addEventListener("change", () => {
+        state.wizardDirty = true;
+        state.wizard.vtp.enabled = vtpEnabled.checked;
+        if (vtpEnabled.checked && !state.wizard.vtp.domain) {
+          state.wizard.vtp.domain = "CAMPUS";
+        }
+        renderWizardControls();
+        runAnalyze();
+      });
+      vtpDomain.addEventListener("change", () => {
+        state.wizardDirty = true;
+        state.wizard.vtp.domain = vtpDomain.value.trim();
+        runAnalyze();
+      });
+      vtpVersion.addEventListener("change", () => {
+        state.wizardDirty = true;
+        state.wizard.vtp.version = Number(vtpVersion.value);
+        runAnalyze();
+      });
+
+      hardEnabled.addEventListener("change", () => {
+        state.wizardDirty = true;
+        state.wizard.hardening.enabled = hardEnabled.checked;
+        if (hardEnabled.checked) {
+          if (!state.wizard.hardening.ssh_domain) state.wizard.hardening.ssh_domain = "campus.local";
+          if (!state.wizard.hardening.ssh_username) state.wizard.hardening.ssh_username = "admin";
+        }
+        renderWizardControls();
+        runAnalyze();
+      });
+      hardVtyTransport.addEventListener("change", () => {
+        state.wizardDirty = true;
+        state.wizard.hardening.vty_transport = hardVtyTransport.value;
+        renderWizardControls();
+        runAnalyze();
+      });
+      hardPwdEnc.addEventListener("change", () => {
+        state.wizardDirty = true;
+        state.wizard.hardening.service_password_encryption = hardPwdEnc.checked;
+        runAnalyze();
+      });
+      hardBanner.addEventListener("change", () => {
+        state.wizardDirty = true;
+        state.wizard.hardening.banner_motd = hardBanner.value.trim() || null;
+        runAnalyze();
+      });
+      hardSshDomain.addEventListener("change", () => {
+        state.wizardDirty = true;
+        state.wizard.hardening.ssh_domain = hardSshDomain.value.trim() || null;
+        runAnalyze();
+      });
+      hardSshUser.addEventListener("change", () => {
+        state.wizardDirty = true;
+        state.wizard.hardening.ssh_username = hardSshUser.value.trim() || null;
+        runAnalyze();
+      });
+
+      [secEnable, secConsole, secSsh, secVty, secVtpPassword].forEach((input) => {
+        input.addEventListener("change", () => runAnalyze());
+      });
+
+      document.getElementById("wizardApplyBtn").addEventListener("click", () => {
+        state.wizardDirty = true;
+        state.wizard.vtp.domain = vtpDomain.value.trim();
+        state.wizard.hardening.banner_motd = hardBanner.value.trim() || null;
+        state.wizard.hardening.ssh_domain = hardSshDomain.value.trim() || null;
+        state.wizard.hardening.ssh_username = hardSshUser.value.trim() || null;
+        runAnalyze();
+        switchRight("configs");
+      });
+
+      document.getElementById("syncYamlBtn").addEventListener("click", async (e) => {
+        const btn = e.currentTarget;
+        const res = await fetch("/api/sync-yaml", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            yaml: editor.value,
+            stp: state.wizard.stp,
+            vtp: state.wizard.vtp,
+            hardening: state.wizard.hardening,
+          }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          editor.value = data.yaml;
+          state.wizardDirty = false;
+          const orig = btn.textContent;
+          btn.textContent = "Synced to YAML!";
+          setTimeout(() => { btn.textContent = orig; }, 1400);
+          await runAnalyze();
+        }
+      });
+    }
 
     function renderConfigs(result) {
       const container = document.getElementById("tab-configs");
@@ -498,7 +1027,6 @@
         container.innerHTML = `<div class="schema-err">${esc(result.schema_error)}</div>`;
         return;
       }
-
       if (!devices.length) {
         container.innerHTML = `
           <div class="empty-state">
@@ -535,11 +1063,9 @@
           renderConfigs(result);
         });
       });
-
       document.getElementById("copyCfgBtn").addEventListener("click", (e) => {
         copyText(activeCfg, e.currentTarget);
       });
-
       document.getElementById("dlCfgBtn").addEventListener("click", () => {
         downloadText(`${state.selectedDevice}.cfg`, activeCfg);
       });
@@ -583,15 +1109,16 @@
             <td class="mono">${esc(s.ip_address)}</td>
             <td class="mono">${esc(s.netmask)}</td>
             <td class="mono">${esc(s.default_gateway)}</td>
-            <td>${esc(s.source)}</td>
+            <td class="mono">${esc(s.stp_role || "—")}</td>
+            <td class="mono">${esc(s.vtp_mode || "—")}</td>
           </tr>`).join("");
         swHtml = `
-          <h3 class="section-title">Switch Management Addressing</h3>
+          <h3 class="section-title">Switch Management & Roles</h3>
           <table>
             <thead>
               <tr>
-                <th>Switch</th><th>Model</th><th>VLAN</th>
-                <th>IP Address</th><th>Mask</th><th>Gateway</th><th>Source</th>
+                <th>Switch</th><th>Model</th><th>VLAN</th><th>IP Address</th>
+                <th>Mask</th><th>Gateway</th><th>STP Root</th><th>VTP</th>
               </tr>
             </thead>
             <tbody>${swRows}</tbody>
@@ -611,6 +1138,51 @@
         </table>
         ${swHtml}
       `;
+    }
+
+    function renderHostGuide(result) {
+      const container = document.getElementById("tab-hosts");
+      const guides = result.plan && result.plan.host_guides ? result.plan.host_guides : [];
+      if (!guides.length) {
+        container.innerHTML = `
+          <div class="empty-state">
+            No routed switch access ports available for end-host (PC) addressing.
+          </div>`;
+        return;
+      }
+
+      const rows = guides.map((g, idx) => `
+        <tr>
+          <td class="mono">${esc(g.switch_name)}</td>
+          <td class="mono">${esc(g.ports)}</td>
+          <td class="mono">${esc(g.vlan_id)} (${esc(g.vlan_name)})</td>
+          <td>${esc(g.description || "—")}</td>
+          <td class="mono" style="color:var(--ok);">${esc(g.sample_pc_ip || "—")}</td>
+          <td class="mono">${esc(g.netmask)}</td>
+          <td class="mono">${esc(g.gateway)}</td>
+          <td class="mono">${esc(g.usable_host_range)}</td>
+          <td><button type="button" class="small copy-pc" data-idx="${idx}">Copy</button></td>
+        </tr>`).join("");
+
+      container.innerHTML = `
+        <h3 class="section-title">PC / End-Host Static IP Cheat Sheet (Skips Router Gateway & Switch SVIs)</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Switch</th><th>Ports</th><th>VLAN</th><th>Label</th>
+              <th>Sample PC IP</th><th>Subnet Mask</th><th>Default Gateway</th><th>Available Range</th><th></th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>`;
+
+      container.querySelectorAll(".copy-pc").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const g = guides[Number(btn.dataset.idx)];
+          const summary = `IP: ${g.sample_pc_ip || "N/A"}\nMask: ${g.netmask}\nGateway: ${g.gateway}`;
+          copyText(summary, btn);
+        });
+      });
     }
 
     function renderValidation(result) {
@@ -649,6 +1221,14 @@
 
     function renderResult(result) {
       state.lastResult = result;
+      if (result.rankings && result.rankings.length) {
+        state.rankings = result.rankings;
+      }
+      if (result.wizard && !state.wizardDirty) {
+        state.wizard = result.wizard;
+      }
+      renderWizardControls();
+
       if (result.status === "schema_error") {
         statusPill.className = "pill err";
         statusPill.textContent = "SCHEMA ERROR";
@@ -668,10 +1248,11 @@
 
       renderConfigs(result);
       renderPlan(result);
+      renderHostGuide(result);
       renderValidation(result);
 
       if (result.status !== "passed") {
-        switchTab("validation");
+        switchRight("validation");
       }
     }
 
@@ -681,7 +1262,7 @@
         const res = await fetch("/api/analyze", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ yaml: editor.value, strict: strictToggle.checked }),
+          body: JSON.stringify(buildAnalyzePayload()),
         });
         const data = await res.json();
         renderResult(data);
@@ -696,7 +1277,7 @@
         const res = await fetch("/api/export", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ yaml: editor.value, strict: strictToggle.checked }),
+          body: JSON.stringify(buildAnalyzePayload()),
         });
         if (!res.ok) {
           await runAnalyze();
@@ -722,6 +1303,7 @@
     function loadYamlFile(file) {
       if (!file) return;
       state.filename = file.name;
+      state.wizardDirty = false;
       fileBadge.textContent = file.name;
       file.text().then((txt) => {
         editor.value = txt;
@@ -734,6 +1316,10 @@
     analyzeBtn.addEventListener("click", runAnalyze);
     strictToggle.addEventListener("change", runAnalyze);
     exportBtn.addEventListener("click", exportBundle);
+
+    editor.addEventListener("input", () => {
+      state.wizardDirty = false;
+    });
 
     editor.addEventListener("keydown", (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
@@ -760,6 +1346,7 @@
     });
 
     async function boot() {
+      wireWizardEvents();
       const res = await fetch("/api/starter");
       const data = await res.json();
       versionBadge.textContent = `v${data.version}`;

@@ -22,7 +22,7 @@ def _vlan_role_label(vlan: ResolvedVlan) -> str:
 
 
 def render_plan_rich(plan: ResolvedNetwork, console: Console) -> None:
-    """Print the VLSM addressing plan and switch management table using Rich."""
+    """Print the VLSM addressing plan, switch management, and PC guide using Rich."""
     console.print(
         f"[bold]{plan.project_name}[/bold] ({plan.platform})  |  "
         f"Base: [cyan]{plan.base_network}[/cyan]  |  "
@@ -94,9 +94,33 @@ def render_plan_rich(plan: ResolvedNetwork, console: Console) -> None:
 
         console.print(sw_table)
 
+    if plan.host_guides:
+        console.print()
+        pc_table = Table(title="PC / End-Host Addressing Guide")
+        pc_table.add_column("Switch", style="cyan", no_wrap=True)
+        pc_table.add_column("Ports", no_wrap=True)
+        pc_table.add_column("VLAN", justify="right", no_wrap=True)
+        pc_table.add_column("Sample PC IP", style="green", no_wrap=True)
+        pc_table.add_column("Mask", no_wrap=True)
+        pc_table.add_column("Gateway", no_wrap=True)
+        pc_table.add_column("Available PC Range", overflow="fold")
+
+        for guide in plan.host_guides:
+            pc_table.add_row(
+                guide.switch_name,
+                guide.ports,
+                f"{guide.vlan_id} ({guide.vlan_name})",
+                str(guide.sample_pc_ip) if guide.sample_pc_ip else "—",
+                guide.netmask,
+                str(guide.gateway),
+                guide.usable_host_range,
+            )
+
+        console.print(pc_table)
+
 
 def render_plan_markdown(plan: ResolvedNetwork) -> str:
-    """Render the addressing plan and switch management table as Markdown."""
+    """Render the addressing plan, switch management, and PC guide as Markdown."""
     lines = [
         f"# Addressing Plan — {plan.project_name}",
         "",
@@ -147,6 +171,28 @@ def render_plan_markdown(plan: ResolvedNetwork) -> str:
             lines.append(
                 f"| {sw.name} | `{sw.model}` | {mgmt.vlan_id} | `{mgmt.ip_address}` "
                 f"| `{mgmt.netmask}` | `{mgmt.default_gateway}` | {source} |"
+            )
+
+    if plan.host_guides:
+        lines.extend(
+            [
+                "",
+                "## PC / End-Host Addressing Guide",
+                "",
+                (
+                    "| Switch | Ports | VLAN | Description | Sample PC IP "
+                    "| Mask | Gateway | Available PC Range |"
+                ),
+                "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
+            ]
+        )
+        for guide in plan.host_guides:
+            sample = f"`{guide.sample_pc_ip}`" if guide.sample_pc_ip else "—"
+            desc = guide.description or "—"
+            lines.append(
+                f"| {guide.switch_name} | `{guide.ports}` | {guide.vlan_id} ({guide.vlan_name}) "
+                f"| {desc} | {sample} | `{guide.netmask}` "
+                f"| `{guide.gateway}` | `{guide.usable_host_range}` |"
             )
 
     lines.append("")

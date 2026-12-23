@@ -10,23 +10,29 @@ from vlanforge.models.ports import compress_ports
 from vlanforge.models.schema import (
     AccessPortGroup,
     DeviceConfig,
+    DeviceHardeningConfig,
     PortSecurityConfig,
     ProjectConfig,
     VlanConfig,
 )
 from vlanforge.planner.ir import (
     ResolvedAccessGroup,
+    ResolvedHardening,
+    ResolvedHostGuide,
     ResolvedNetwork,
     ResolvedPortSecurity,
     ResolvedRouter,
     ResolvedRouterUplink,
+    ResolvedStp,
     ResolvedSubinterface,
     ResolvedSwitch,
     ResolvedSwitchManagement,
     ResolvedTrunkPort,
     ResolvedVlan,
+    ResolvedVtp,
     SubnetAllocation,
 )
+from vlanforge.planner.topology_intel import SwitchRecommendation, rank_switches_for_core
 from vlanforge.planner.vlsm import PlanningError, SubnetRequest, allocate_subnets
 
 
@@ -48,6 +54,58 @@ def _resolve_port_security(
         mac_mode=override.mac_mode if override.mac_mode is not None else base_ps.mac_mode,
         violation=override.violation if override.violation is not None else base_ps.violation,
     )
+
+
+def _resolve_hardening(cfg: DeviceHardeningConfig, vty_end: int) -> ResolvedHardening | None:
+    if not cfg.enabled:
+        return None
+    return ResolvedHardening(
+        enabled=True,
+        service_password_encryption=cfg.service_password_encryption,
+        banner_motd=cfg.banner_motd,
+        vty_transport=cfg.vty_transport,
+        vty_end=vty_end,
+        ssh_domain=cfg.ssh_domain,
+        ssh_username=cfg.ssh_username,
+    )
+
+
+def _resolve_stp_targets(
+    project: ProjectConfig,
+    rankings: tuple[SwitchRecommendation, ...],
+) -> tuple[str | None, str | None]:
+    if not project.stp.enabled or not rankings:
+        return None, None
+
+    if project.stp.primary_root == "auto":
+        primary = rankings[0].switch_name
+    elif project.stp.primary_root == "none":
+        primary = None
+    else:
+        primary = project.stp.primary_root
+
+    if project.stp.secondary_root == "none":
+        secondary = None
+    elif project.stp.secondary_root == "auto":
+        secondary = next(
+            (r.switch_name for r in rankings if r.switch_name != primary),
+            None,
+        )
+    else:
+        secondary = project.stp.secondary_root if project.stp.secondary_root != primary else None
+
+    return primary, secondary
+
+
+def _resolve_vtp_server(
+    project: ProjectConfig,
+    rankings: tuple[SwitchRecommendation, ...],
+) -> str | None:
+    if not project.vtp.enabled or not rankings:
+        return None
+    if project.vtp.server == "auto":
+        return rankings[0].switch_name
+    return project.vtp.server
 
 
 def _assign_switch_management_ips(
@@ -111,6 +169,69 @@ def _assign_switch_management_ips(
     return assigned
 
 
+def _build_host_guides(
+    switches: list[ResolvedSwitch],
+    alloc_by_vlan: dict[int, SubnetAllocation],
+    mgmt_vlan_id: int,
+    mgmt_ips: set[IPv4Address],
+    gateway_position: Literal["first", "last"],
+) -> tuple[ResolvedHostGuide, ...]:
+    """Generate non-colliding sample PC IP settings for every routed switch access group."""
+    reserved_by_vlan: dict[int, set[IPv4Address]] = {}
+    for vid, alloc in alloc_by_vlan.items():
+        reserved = {alloc.gateway}
+        if vid == mgmt_vlan_id:
+            reserved.update(mgmt_ips)
+        reserved_by_vlan[vid] = reserved
+
+    assigned_samples: dict[int, set[IPv4Address]] = {vid: set() for vid in alloc_by_vlan}
+    guides: list[ResolvedHostGuide] = []
+
+    for sw in switches:
+        for group in sw.access_groups:
+            alloc = alloc_by_vlan.get(group.vlan_id)
+            if alloc is None:
+                continue
+            reserved = reserved_by_vlan[group.vlan_id]
+            start = int(alloc.first_usable)
+            end = int(alloc.last_usable)
+
+            free_ips = [
+                IPv4Address(raw)
+                for raw in range(start, end + 1)
+                if IPv4Address(raw) not in reserved
+            ]
+            if free_ips:
+                usable_range = f"{free_ips[0]} - {free_ips[-1]}"
+            else:
+                usable_range = "none"
+
+            ordered = free_ips if gateway_position == "first" else list(reversed(free_ips))
+            sample_ip = next(
+                (ip for ip in ordered if ip not in assigned_samples[group.vlan_id]),
+                free_ips[0] if free_ips else None,
+            )
+            if sample_ip is not None:
+                assigned_samples[group.vlan_id].add(sample_ip)
+
+            guides.append(
+                ResolvedHostGuide(
+                    switch_name=sw.name,
+                    ports=group.selector.ios_selector,
+                    vlan_id=group.vlan_id,
+                    vlan_name=alloc.vlan_name,
+                    description=group.description,
+                    subnet=alloc.subnet,
+                    netmask=alloc.netmask,
+                    gateway=alloc.gateway,
+                    sample_pc_ip=sample_ip,
+                    usable_host_range=usable_range,
+                )
+            )
+
+    return tuple(guides)
+
+
 def _index_lookups(
     project: ProjectConfig,
 ) -> tuple[dict[int, VlanConfig], dict[str, DeviceConfig]]:
@@ -130,7 +251,7 @@ def _index_lookups(
 
 
 def build_plan(project: ProjectConfig) -> ResolvedNetwork:
-    """Resolve VLAN allocations, switch management IPs, trunks, and router subinterfaces."""
+    """Resolve VLAN allocations, switch management IPs, trunks, STP/VTP, and host guides."""
     vlan_map, device_map = _index_lookups(project)
     mgmt_vlan_id = project.network.management_vlan
 
@@ -147,6 +268,10 @@ def build_plan(project: ProjectConfig) -> ResolvedNetwork:
 
     switches = [d for d in project.devices if d.type == "switch"]
     routers = [d for d in project.devices if d.type == "router"]
+    rankings = rank_switches_for_core(project)
+    stp_primary, stp_secondary = _resolve_stp_targets(project, rankings)
+    vtp_server = _resolve_vtp_server(project, rankings)
+    transparent_set = set(project.vtp.transparent_switches)
 
     requests: list[SubnetRequest] = []
     for vlan in project.vlans:
@@ -223,6 +348,7 @@ def build_plan(project: ProjectConfig) -> ResolvedNetwork:
 
     resolved_routers: list[ResolvedRouter] = []
     for router in routers:
+        r_profile = get_hardware_profile(router.model)
         uplinks: list[ResolvedRouterUplink] = []
         for port, peer_dev, peer_port, link_native, allowed in links_by_device[router.name]:
             subinterfaces: list[ResolvedSubinterface] = []
@@ -250,7 +376,12 @@ def build_plan(project: ProjectConfig) -> ResolvedNetwork:
                 )
             )
         resolved_routers.append(
-            ResolvedRouter(name=router.name, model=router.model, uplinks=tuple(uplinks))
+            ResolvedRouter(
+                name=router.name,
+                model=router.model,
+                uplinks=tuple(uplinks),
+                hardening=_resolve_hardening(project.hardening, r_profile.vty_end),
+            )
         )
 
     parking_vlan_id = project.security.parking_vlan
@@ -258,7 +389,18 @@ def build_plan(project: ProjectConfig) -> ResolvedNetwork:
         vlan_map[parking_vlan_id].name if parking_vlan_id in vlan_map else "PARKING"
     )
 
-    resolved_switches: list[ResolvedSwitch] = []
+    any_switch_uses_parking = False
+    switch_drafts: list[
+        tuple[
+            DeviceConfig,
+            list[ResolvedAccessGroup],
+            list[ResolvedTrunkPort],
+            tuple,
+            set[int],
+            bool,
+        ]
+    ] = []
+
     for sw in switches:
         profile = get_hardware_profile(sw.model)
         access_groups: list[ResolvedAccessGroup] = []
@@ -314,6 +456,40 @@ def build_plan(project: ProjectConfig) -> ResolvedNetwork:
         use_parking = project.security.shutdown_unused_ports and bool(unused_ranges)
         if use_parking:
             local_vlan_ids.add(parking_vlan_id)
+            any_switch_uses_parking = True
+
+        switch_drafts.append(
+            (sw, access_groups, trunk_ports, unused_ranges, local_vlan_ids, use_parking)
+        )
+
+    campus_vtp_vlan_ids: set[int] = set(vlan_map)
+    if any_switch_uses_parking:
+        campus_vtp_vlan_ids.add(parking_vlan_id)
+
+    resolved_switches: list[ResolvedSwitch] = []
+    for sw, access_groups, trunk_ports, unused_ranges, local_vlan_ids, use_parking in switch_drafts:
+        profile = get_hardware_profile(sw.model)
+
+        resolved_vtp: ResolvedVtp | None = None
+        emit_vlans = True
+        vlan_ids_for_switch = local_vlan_ids
+
+        if project.vtp.enabled:
+            vtp_mode: Literal["server", "client", "transparent"]
+            if sw.name == vtp_server:
+                vtp_mode = "server"
+                vlan_ids_for_switch = campus_vtp_vlan_ids
+            elif sw.name in transparent_set:
+                vtp_mode = "transparent"
+            else:
+                vtp_mode = "client"
+                emit_vlans = False
+            resolved_vtp = ResolvedVtp(
+                enabled=True,
+                version=project.vtp.version,
+                mode=vtp_mode,
+                domain=project.vtp.domain,
+            )
 
         local_vlans = tuple(
             (
@@ -322,8 +498,23 @@ def build_plan(project: ProjectConfig) -> ResolvedNetwork:
                 if vid == parking_vlan_id and vid not in vlan_map
                 else vlan_map[vid].name,
             )
-            for vid in sorted(local_vlan_ids)
+            for vid in sorted(vlan_ids_for_switch)
         )
+
+        resolved_stp: ResolvedStp | None = None
+        if project.stp.enabled:
+            stp_role: Literal["primary", "secondary", "none"] = "none"
+            if sw.name == stp_primary:
+                stp_role = "primary"
+            elif sw.name == stp_secondary:
+                stp_role = "secondary"
+            stp_vlans = tuple(vid for vid, _ in local_vlans if vid != parking_vlan_id)
+            resolved_stp = ResolvedStp(
+                enabled=True,
+                mode=project.stp.mode,
+                role=stp_role,
+                vlans=stp_vlans,
+            )
 
         mgmt_ip, mgmt_pinned = mgmt_assignments[sw.name]
         management = ResolvedSwitchManagement(
@@ -346,8 +537,21 @@ def build_plan(project: ProjectConfig) -> ResolvedNetwork:
                 shutdown_unused_ports=project.security.shutdown_unused_ports,
                 parking_vlan=parking_vlan_id if use_parking else None,
                 management=management,
+                emit_vlans=emit_vlans,
+                stp=resolved_stp,
+                vtp=resolved_vtp,
+                hardening=_resolve_hardening(project.hardening, profile.vty_end),
             )
         )
+
+    mgmt_ip_set = {ip for ip, _ in mgmt_assignments.values()}
+    host_guides = _build_host_guides(
+        switches=resolved_switches,
+        alloc_by_vlan=alloc_by_vlan,
+        mgmt_vlan_id=mgmt_vlan_id,
+        mgmt_ips=mgmt_ip_set,
+        gateway_position=project.network.gateway_position,
+    )
 
     return ResolvedNetwork(
         project_name=project.project.name,
@@ -360,5 +564,7 @@ def build_plan(project: ProjectConfig) -> ResolvedNetwork:
         allocations=tuple(allocations),
         routers=tuple(resolved_routers),
         switches=tuple(resolved_switches),
+        switch_rankings=rankings,
+        host_guides=host_guides,
     )
 

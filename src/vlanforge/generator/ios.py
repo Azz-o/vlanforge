@@ -8,6 +8,7 @@ from pathlib import Path
 from jinja2 import Environment, PackageLoader, StrictUndefined
 
 from vlanforge import __version__
+from vlanforge.models.schema import RuntimeSecrets
 from vlanforge.planner.ir import ResolvedNetwork, ResolvedRouter, ResolvedSwitch
 from vlanforge.reporting import render_plan_markdown, render_validation_markdown
 from vlanforge.validator.types import ValidationReport
@@ -38,10 +39,16 @@ def render_router_config(
     *,
     project_name: str,
     version: str = __version__,
+    secrets: RuntimeSecrets | None = None,
 ) -> str:
     """Render a Cisco IOS Router-on-a-Stick configuration from a ResolvedRouter."""
     template = _build_env().get_template("router.cfg.j2")
-    rendered = template.render(router=router, project_name=project_name, version=version)
+    rendered = template.render(
+        router=router,
+        project_name=project_name,
+        version=version,
+        secrets=secrets or RuntimeSecrets(),
+    )
     return rendered.rstrip("\n") + "\n"
 
 
@@ -50,10 +57,16 @@ def render_switch_config(
     *,
     project_name: str,
     version: str = __version__,
+    secrets: RuntimeSecrets | None = None,
 ) -> str:
     """Render a hardened Cisco IOS L2 switch configuration from a ResolvedSwitch."""
     template = _build_env().get_template("switch.cfg.j2")
-    rendered = template.render(switch=switch, project_name=project_name, version=version)
+    rendered = template.render(
+        switch=switch,
+        project_name=project_name,
+        version=version,
+        secrets=secrets or RuntimeSecrets(),
+    )
     return rendered.rstrip("\n") + "\n"
 
 
@@ -61,20 +74,24 @@ def generate_configs(
     resolved: ResolvedNetwork,
     *,
     version: str = __version__,
+    secrets: RuntimeSecrets | None = None,
 ) -> dict[str, str]:
     """Render per-device Cisco IOS configs keyed by device hostname."""
+    eff_secrets = secrets or RuntimeSecrets()
     configs: dict[str, str] = {}
     for router in resolved.routers:
         configs[router.name] = render_router_config(
             router,
             project_name=resolved.project_name,
             version=version,
+            secrets=eff_secrets,
         )
     for switch in resolved.switches:
         configs[switch.name] = render_switch_config(
             switch,
             project_name=resolved.project_name,
             version=version,
+            secrets=eff_secrets,
         )
     return configs
 
@@ -87,9 +104,10 @@ def write_generation_bundle(
     force: bool = False,
     strict: bool = False,
     version: str = __version__,
+    secrets: RuntimeSecrets | None = None,
 ) -> list[GeneratedArtifact]:
     """Write device configs, addressing-plan.md, and validation-report.md to output_dir."""
-    configs = generate_configs(resolved, version=version)
+    configs = generate_configs(resolved, version=version, secrets=secrets)
     configs_dir = output_dir / "configs"
 
     planned_files: list[tuple[str, Path, str]] = []

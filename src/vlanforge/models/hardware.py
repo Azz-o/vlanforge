@@ -1,4 +1,4 @@
-"""Cisco hardware profile registry for v1.0 supported devices."""
+"""Cisco hardware profile registry for supported devices."""
 
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ class HardwareProfile:
     max_active_svis: int = 0
     max_port_security_mac: int = 0
     supports_roas: bool = False
+    vty_end: int = 4
 
     @property
     def all_ports(self) -> tuple[str, ...]:
@@ -44,6 +45,17 @@ HARDWARE_PROFILES: dict[str, HardwareProfile] = {
         max_active_svis=1,
         max_port_security_mac=132,
         supports_roas=False,
+        vty_end=15,
+    ),
+    "cisco-3560": HardwareProfile(
+        model="cisco-3560",
+        role="switch",
+        port_specs=("FastEthernet0/1-24", "GigabitEthernet0/1-2"),
+        trunk_encapsulation=True,
+        max_active_svis=1,
+        max_port_security_mac=132,
+        supports_roas=False,
+        vty_end=15,
     ),
     "cisco-2911": HardwareProfile(
         model="cisco-2911",
@@ -53,6 +65,17 @@ HARDWARE_PROFILES: dict[str, HardwareProfile] = {
         max_active_svis=0,
         max_port_security_mac=0,
         supports_roas=True,
+        vty_end=4,
+    ),
+    "cisco-1941": HardwareProfile(
+        model="cisco-1941",
+        role="router",
+        port_specs=("GigabitEthernet0/0-1",),
+        trunk_encapsulation=False,
+        max_active_svis=0,
+        max_port_security_mac=0,
+        supports_roas=True,
+        vty_end=4,
     ),
 }
 

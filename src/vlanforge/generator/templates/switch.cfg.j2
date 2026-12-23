@@ -3,8 +3,47 @@
 !
 hostname {{ switch.name }}
 no ip domain-lookup
+{% if switch.hardening %}
+{% if switch.hardening.service_password_encryption %}
+service password-encryption
+{% endif %}
+{% if secrets.enable_secret %}
+enable secret {{ secrets.enable_secret }}
+{% endif %}
+{% if switch.hardening.banner_motd %}
+banner motd #{{ switch.hardening.banner_motd }}#
+{% endif %}
+{% if switch.hardening.vty_transport == "ssh" %}
+ip domain-name {{ switch.hardening.ssh_domain }}
+{% if secrets.ssh_password %}
+username {{ switch.hardening.ssh_username }} privilege 15 secret {{ secrets.ssh_password }}
+{% else %}
+! Set an SSH password before deploying:
+! username {{ switch.hardening.ssh_username }} privilege 15 secret <SSH_PASSWORD>
+{% endif %}
+! Run once interactively to generate RSA keys:
+! crypto key generate rsa general-keys modulus 1024
+ip ssh version 2
+{% endif %}
+{% endif %}
 !
-{% if switch.vlans %}
+{% if switch.vtp %}
+vtp version {{ switch.vtp.version }}
+vtp mode {{ switch.vtp.mode }}
+vtp domain {{ switch.vtp.domain }}
+{% if secrets.vtp_password %}
+vtp password {{ secrets.vtp_password }}
+{% endif %}
+!
+{% endif %}
+{% if switch.stp %}
+spanning-tree mode {{ switch.stp.mode }}
+{% if switch.stp.role != "none" and switch.stp.vlans %}
+spanning-tree vlan {{ switch.stp.vlans | join(",") }} root {{ switch.stp.role }}
+{% endif %}
+!
+{% endif %}
+{% if switch.emit_vlans and switch.vlans %}
 {% for vid, vname in switch.vlans %}
 vlan {{ vid }}
  name {{ vname }}
@@ -67,6 +106,27 @@ interface Vlan{{ switch.management.vlan_id }}
 !
 ip default-gateway {{ switch.management.default_gateway }}
 !
+{% endif %}
+{% if switch.hardening %}
+{% if secrets.console_password %}
+line console 0
+ password {{ secrets.console_password }}
+ login
+ logging synchronous
+!
+{% endif %}
+{% if switch.hardening.vty_transport == "ssh" %}
+line vty 0 {{ switch.hardening.vty_end }}
+ login local
+ transport input ssh
+!
+{% elif switch.hardening.vty_transport == "telnet" and secrets.vty_password %}
+line vty 0 {{ switch.hardening.vty_end }}
+ password {{ secrets.vty_password }}
+ login
+ transport input telnet
+!
+{% endif %}
 {% endif %}
 end
 

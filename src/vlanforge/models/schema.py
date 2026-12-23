@@ -13,6 +13,7 @@ from vlanforge.models.ports import expand_port_spec, normalize_port, parse_endpo
 
 HOSTNAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{0,62}$")
 VLAN_NAME_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
+NO_SPACE_RE = re.compile(r"^[^\s]{1,64}$")
 
 
 class StrictModel(BaseModel):
@@ -53,6 +54,85 @@ class SecurityConfig(StrictModel):
     disable_dtp: bool = True
     bpdu_guard: bool = True
     port_security: PortSecurityConfig = Field(default_factory=PortSecurityConfig)
+
+
+class StpConfig(StrictModel):
+    """Spanning Tree Protocol configuration (opt-in)."""
+
+    enabled: bool = False
+    mode: Literal["rapid-pvst", "pvst"] = "rapid-pvst"
+    primary_root: str = "auto"
+    secondary_root: str = "auto"
+
+
+class VtpConfig(StrictModel):
+    """VLAN Trunking Protocol configuration (opt-in)."""
+
+    enabled: bool = False
+    version: Literal[1, 2] = 2
+    domain: str = ""
+    server: str = "auto"
+    transparent_switches: list[str] = Field(default_factory=list)
+
+    @field_validator("domain")
+    @classmethod
+    def _validate_domain(cls, value: str) -> str:
+        if value and not NO_SPACE_RE.match(value):
+            raise ValueError("VTP domain cannot contain whitespace and must be <= 64 chars.")
+        return value
+
+
+class DeviceHardeningConfig(StrictModel):
+    """Management-plane hardening policy (passwords supplied ephemerally at render time)."""
+
+    enabled: bool = False
+    service_password_encryption: bool = True
+    banner_motd: str | None = None
+    vty_transport: Literal["ssh", "telnet", "none"] = "ssh"
+    ssh_domain: str | None = None
+    ssh_username: str | None = None
+
+    @field_validator("banner_motd")
+    @classmethod
+    def _validate_banner(cls, value: str | None) -> str | None:
+        if value is not None and "#" in value:
+            raise ValueError("banner_motd cannot contain '#' (reserved as IOS delimiter).")
+        return value
+
+    @field_validator("ssh_domain", "ssh_username")
+    @classmethod
+    def _validate_no_space(cls, value: str | None) -> str | None:
+        if value is not None and value != "" and not NO_SPACE_RE.match(value):
+            raise ValueError("Value cannot contain whitespace and must be <= 64 chars.")
+        return value or None
+
+
+class RuntimeSecrets(StrictModel):
+    """Ephemeral credentials passed during config rendering — never stored in project YAML."""
+
+    enable_secret: str | None = None
+    console_password: str | None = None
+    vty_password: str | None = None
+    ssh_password: str | None = None
+    vtp_password: str | None = None
+
+    @field_validator(
+        "enable_secret",
+        "console_password",
+        "vty_password",
+        "ssh_password",
+        "vtp_password",
+    )
+    @classmethod
+    def _clean_secret(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            return None
+        if any(ch.isspace() for ch in cleaned):
+            raise ValueError("IOS passwords/secrets cannot contain whitespace.")
+        return cleaned
 
 
 class VlanConfig(StrictModel):
@@ -158,6 +238,9 @@ class ProjectConfig(StrictModel):
     project: ProjectMetadata
     network: NetworkConfig
     security: SecurityConfig = Field(default_factory=SecurityConfig)
+    stp: StpConfig = Field(default_factory=StpConfig)
+    vtp: VtpConfig = Field(default_factory=VtpConfig)
+    hardening: DeviceHardeningConfig = Field(default_factory=DeviceHardeningConfig)
     vlans: list[VlanConfig] = Field(min_length=1)
     devices: list[DeviceConfig] = Field(min_length=1)
     links: list[LinkConfig] = Field(default_factory=list)

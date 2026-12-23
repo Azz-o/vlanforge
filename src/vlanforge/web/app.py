@@ -1,4 +1,4 @@
-"""FastAPI application exposing VLANForge validation, planning, and ZIP export."""
+"""FastAPI application exposing VLANForge validation, wizard overrides, and ZIP export."""
 
 from __future__ import annotations
 
@@ -8,14 +8,23 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
+import yaml
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from vlanforge import __version__
 from vlanforge.generator import STARTER_PROJECT_YAML, generate_configs
-from vlanforge.models import ProjectLoadError, load_project_from_string
-from vlanforge.planner import ResolvedNetwork
+from vlanforge.models import (
+    DeviceHardeningConfig,
+    ProjectConfig,
+    ProjectLoadError,
+    RuntimeSecrets,
+    StpConfig,
+    VtpConfig,
+    load_project_from_string,
+)
+from vlanforge.planner import ResolvedNetwork, rank_switches_for_core
 from vlanforge.reporting import render_plan_markdown, render_validation_markdown
 from vlanforge.validator import validate_project
 
@@ -26,6 +35,78 @@ SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9_.-]+")
 class AnalyzeRequest(BaseModel):
     yaml: str
     strict: bool = False
+    stp: dict[str, Any] | None = None
+    vtp: dict[str, Any] | None = None
+    hardening: dict[str, Any] | None = None
+    secrets: dict[str, Any] | None = None
+
+
+class SyncYamlRequest(BaseModel):
+    yaml: str
+    stp: dict[str, Any] | None = None
+    vtp: dict[str, Any] | None = None
+    hardening: dict[str, Any] | None = None
+
+
+def _format_pydantic_error(section: str, exc: ValidationError) -> str:
+    details = []
+    for err in exc.errors():
+        loc = ".".join(str(part) for part in err["loc"])
+        path = f"{section}.{loc}" if loc else section
+        details.append(f"  - {path}: {err['msg']}")
+    return "Wizard input validation failed:\n" + "\n".join(details)
+
+
+def _apply_wizard_overrides(
+    project: ProjectConfig,
+    *,
+    stp_data: dict[str, Any] | None,
+    vtp_data: dict[str, Any] | None,
+    hardening_data: dict[str, Any] | None,
+    secrets_data: dict[str, Any] | None,
+) -> tuple[ProjectConfig, RuntimeSecrets]:
+    updates: dict[str, Any] = {}
+    if stp_data is not None:
+        try:
+            updates["stp"] = StpConfig.model_validate(stp_data)
+        except ValidationError as exc:
+            raise ProjectLoadError(_format_pydantic_error("stp", exc)) from exc
+    if vtp_data is not None:
+        try:
+            updates["vtp"] = VtpConfig.model_validate(vtp_data)
+        except ValidationError as exc:
+            raise ProjectLoadError(_format_pydantic_error("vtp", exc)) from exc
+    if hardening_data is not None:
+        try:
+            updates["hardening"] = DeviceHardeningConfig.model_validate(hardening_data)
+        except ValidationError as exc:
+            raise ProjectLoadError(_format_pydantic_error("hardening", exc)) from exc
+
+    try:
+        secrets = (
+            RuntimeSecrets.model_validate(secrets_data)
+            if secrets_data is not None
+            else RuntimeSecrets()
+        )
+    except ValidationError as exc:
+        raise ProjectLoadError(_format_pydantic_error("secrets", exc)) from exc
+
+    updated_project = project.model_copy(update=updates) if updates else project
+    return updated_project, secrets
+
+
+def _serialize_rankings(project: ProjectConfig) -> list[dict[str, Any]]:
+    return [
+        {
+            "switch_name": r.switch_name,
+            "rank": r.rank,
+            "hops_to_router": r.hops_to_router,
+            "trunk_count": r.trunk_count,
+            "recommended_role": r.recommended_role,
+            "reason": r.reason,
+        }
+        for r in rank_switches_for_core(project)
+    ]
 
 
 def _serialize_plan(resolved: ResolvedNetwork) -> dict[str, Any]:
@@ -74,8 +155,26 @@ def _serialize_plan(resolved: ResolvedNetwork) -> dict[str, Any]:
                 "netmask": mgmt.netmask,
                 "default_gateway": str(mgmt.default_gateway),
                 "source": "Pinned" if mgmt.pinned else "Auto",
+                "stp_role": sw.stp.role if sw.stp else None,
+                "vtp_mode": sw.vtp.mode if sw.vtp else None,
             }
         )
+
+    host_guides = [
+        {
+            "switch_name": g.switch_name,
+            "ports": g.ports,
+            "vlan_id": g.vlan_id,
+            "vlan_name": g.vlan_name,
+            "description": g.description,
+            "subnet": str(g.subnet),
+            "netmask": g.netmask,
+            "gateway": str(g.gateway),
+            "sample_pc_ip": str(g.sample_pc_ip) if g.sample_pc_ip else None,
+            "usable_host_range": g.usable_host_range,
+        }
+        for g in resolved.host_guides
+    ]
 
     return {
         "project_name": resolved.project_name,
@@ -86,6 +185,7 @@ def _serialize_plan(resolved: ResolvedNetwork) -> dict[str, Any]:
         "native_vlan": resolved.native_vlan,
         "vlans": vlans,
         "switches": switches,
+        "host_guides": host_guides,
     }
 
 
@@ -118,7 +218,14 @@ def create_app(
     @app.post("/api/analyze")
     def analyze(payload: AnalyzeRequest) -> dict[str, Any]:
         try:
-            project = load_project_from_string(payload.yaml, source="editor.yaml")
+            base_project = load_project_from_string(payload.yaml, source="editor.yaml")
+            project, secrets = _apply_wizard_overrides(
+                base_project,
+                stp_data=payload.stp,
+                vtp_data=payload.vtp,
+                hardening_data=payload.hardening,
+                secrets_data=payload.secrets,
+            )
         except ProjectLoadError as exc:
             return {
                 "status": "schema_error",
@@ -127,11 +234,17 @@ def create_app(
                 "validation": None,
                 "plan": None,
                 "configs": {},
+                "rankings": [],
+                "wizard": None,
             }
 
         report, resolved = validate_project(project)
         passed = report.passed(strict=payload.strict)
-        configs = generate_configs(resolved) if (passed and resolved is not None) else {}
+        configs = (
+            generate_configs(resolved, secrets=secrets)
+            if (passed and resolved is not None)
+            else {}
+        )
 
         return {
             "status": "passed" if passed else "failed",
@@ -155,12 +268,63 @@ def create_app(
             },
             "plan": _serialize_plan(resolved) if resolved is not None else None,
             "configs": configs,
+            "rankings": _serialize_rankings(project),
+            "wizard": {
+                "stp": project.stp.model_dump(),
+                "vtp": project.vtp.model_dump(),
+                "hardening": project.hardening.model_dump(),
+            },
         }
+
+    @app.post("/api/sync-yaml")
+    def sync_yaml(payload: SyncYamlRequest) -> dict[str, str]:
+        """Merge non-secret wizard settings (stp/vtp/hardening) cleanly into project YAML."""
+        try:
+            raw = yaml.safe_load(payload.yaml)
+        except yaml.YAMLError as exc:
+            raise HTTPException(status_code=422, detail=f"Invalid YAML: {exc}") from exc
+
+        if not isinstance(raw, dict):
+            raise HTTPException(status_code=422, detail="Expected a YAML mapping at root.")
+
+        try:
+            if payload.stp is not None:
+                stp_cfg = StpConfig.model_validate(payload.stp)
+                if stp_cfg.enabled:
+                    raw["stp"] = stp_cfg.model_dump()
+                else:
+                    raw.pop("stp", None)
+            if payload.vtp is not None:
+                vtp_cfg = VtpConfig.model_validate(payload.vtp)
+                if vtp_cfg.enabled:
+                    raw["vtp"] = vtp_cfg.model_dump()
+                else:
+                    raw.pop("vtp", None)
+            if payload.hardening is not None:
+                hard_cfg = DeviceHardeningConfig.model_validate(payload.hardening)
+                if hard_cfg.enabled:
+                    raw["hardening"] = hard_cfg.model_dump(exclude_none=True)
+                else:
+                    raw.pop("hardening", None)
+        except ValidationError as exc:
+            raise HTTPException(
+                status_code=422, detail=_format_pydantic_error("wizard", exc)
+            ) from exc
+
+        dumped = yaml.safe_dump(raw, sort_keys=False, indent=2)
+        return {"yaml": dumped}
 
     @app.post("/api/export")
     def export_zip(payload: AnalyzeRequest) -> Response:
         try:
-            project = load_project_from_string(payload.yaml, source="editor.yaml")
+            base_project = load_project_from_string(payload.yaml, source="editor.yaml")
+            project, secrets = _apply_wizard_overrides(
+                base_project,
+                stp_data=payload.stp,
+                vtp_data=payload.vtp,
+                hardening_data=payload.hardening,
+                secrets_data=payload.secrets,
+            )
         except ProjectLoadError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -171,7 +335,7 @@ def create_app(
                 detail="Cannot export bundle while validation errors remain.",
             )
 
-        configs = generate_configs(resolved)
+        configs = generate_configs(resolved, secrets=secrets)
         slug = _safe_slug(resolved.project_name)
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:

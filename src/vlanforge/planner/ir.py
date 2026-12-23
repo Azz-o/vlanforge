@@ -7,6 +7,7 @@ from ipaddress import IPv4Address, IPv4Network
 from typing import Literal
 
 from vlanforge.models.ports import PortRange
+from vlanforge.planner.topology_intel import SwitchRecommendation
 
 
 @dataclass(frozen=True)
@@ -15,6 +16,49 @@ class ResolvedPortSecurity:
     max_mac: int
     mac_mode: Literal["sticky", "dynamic"]
     violation: Literal["shutdown", "restrict", "protect"]
+
+
+@dataclass(frozen=True)
+class ResolvedStp:
+    enabled: bool
+    mode: Literal["rapid-pvst", "pvst"]
+    role: Literal["primary", "secondary", "none"]
+    vlans: tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class ResolvedVtp:
+    enabled: bool
+    version: Literal[1, 2]
+    mode: Literal["server", "client", "transparent"]
+    domain: str
+
+
+@dataclass(frozen=True)
+class ResolvedHardening:
+    enabled: bool
+    service_password_encryption: bool
+    banner_motd: str | None
+    vty_transport: Literal["ssh", "telnet", "none"]
+    vty_end: int
+    ssh_domain: str | None
+    ssh_username: str | None
+
+
+@dataclass(frozen=True)
+class ResolvedHostGuide:
+    """Planned end-host (PC) addressing entry for a switch access-port group."""
+
+    switch_name: str
+    ports: str
+    vlan_id: int
+    vlan_name: str
+    description: str | None
+    subnet: IPv4Network
+    netmask: str
+    gateway: IPv4Address
+    sample_pc_ip: IPv4Address | None
+    usable_host_range: str
 
 
 @dataclass(frozen=True)
@@ -104,6 +148,7 @@ class ResolvedRouter:
     name: str
     model: str
     uplinks: tuple[ResolvedRouterUplink, ...]
+    hardening: ResolvedHardening | None = None
 
 
 @dataclass(frozen=True)
@@ -127,6 +172,10 @@ class ResolvedSwitch:
     shutdown_unused_ports: bool
     parking_vlan: int | None
     management: ResolvedSwitchManagement | None
+    emit_vlans: bool = True
+    stp: ResolvedStp | None = None
+    vtp: ResolvedVtp | None = None
+    hardening: ResolvedHardening | None = None
 
 
 @dataclass(frozen=True)
@@ -141,4 +190,6 @@ class ResolvedNetwork:
     allocations: tuple[SubnetAllocation, ...]
     routers: tuple[ResolvedRouter, ...]
     switches: tuple[ResolvedSwitch, ...]
+    switch_rankings: tuple[SwitchRecommendation, ...] = ()
+    host_guides: tuple[ResolvedHostGuide, ...] = ()
 

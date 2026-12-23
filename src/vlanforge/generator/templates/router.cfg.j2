@@ -3,6 +3,29 @@
 !
 hostname {{ router.name }}
 no ip domain-lookup
+{% if router.hardening %}
+{% if router.hardening.service_password_encryption %}
+service password-encryption
+{% endif %}
+{% if secrets.enable_secret %}
+enable secret {{ secrets.enable_secret }}
+{% endif %}
+{% if router.hardening.banner_motd %}
+banner motd #{{ router.hardening.banner_motd }}#
+{% endif %}
+{% if router.hardening.vty_transport == "ssh" %}
+ip domain-name {{ router.hardening.ssh_domain }}
+{% if secrets.ssh_password %}
+username {{ router.hardening.ssh_username }} privilege 15 secret {{ secrets.ssh_password }}
+{% else %}
+! Set an SSH password before deploying:
+! username {{ router.hardening.ssh_username }} privilege 15 secret <SSH_PASSWORD>
+{% endif %}
+! Run once interactively to generate RSA keys:
+! crypto key generate rsa general-keys modulus 1024
+ip ssh version 2
+{% endif %}
+{% endif %}
 !
 {% for uplink in router.uplinks %}
 interface {{ uplink.port }}
@@ -24,5 +47,26 @@ interface {{ sub.parent_port }}.{{ sub.vlan_id }}
 !
 {% endfor %}
 {% endfor %}
+{% if router.hardening %}
+{% if secrets.console_password %}
+line console 0
+ password {{ secrets.console_password }}
+ login
+ logging synchronous
+!
+{% endif %}
+{% if router.hardening.vty_transport == "ssh" %}
+line vty 0 {{ router.hardening.vty_end }}
+ login local
+ transport input ssh
+!
+{% elif router.hardening.vty_transport == "telnet" and secrets.vty_password %}
+line vty 0 {{ router.hardening.vty_end }}
+ password {{ secrets.vty_password }}
+ login
+ transport input telnet
+!
+{% endif %}
+{% endif %}
 end
 

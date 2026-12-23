@@ -1,4 +1,4 @@
-"""Hardware bounds, port collisions, port security limits, and topology reachability."""
+"""Hardware bounds, port collisions, STP/VTP/hardening checks, and reachability."""
 
 from __future__ import annotations
 
@@ -35,6 +35,128 @@ def _can_reach_router_for_vlan(
     return False
 
 
+def _validate_stp_vtp_hardening(
+    project: ProjectConfig,
+    switch_names: set[str],
+) -> list[ValidationFinding]:
+    """Validate opt-in STP, VTP, and management-plane hardening settings."""
+    findings: list[ValidationFinding] = []
+
+    if project.stp.enabled:
+        primary = project.stp.primary_root
+        secondary = project.stp.secondary_root
+        if primary not in {"auto", "none"} and primary not in switch_names:
+            findings.append(
+                ValidationFinding(
+                    code="VF-E014",
+                    severity="ERROR",
+                    target="stp.primary_root",
+                    message=f"STP primary_root '{primary}' is not a declared switch.",
+                    hint="Use 'auto' or the hostname of a declared switch.",
+                )
+            )
+        if secondary not in {"auto", "none"} and secondary not in switch_names:
+            findings.append(
+                ValidationFinding(
+                    code="VF-E014",
+                    severity="ERROR",
+                    target="stp.secondary_root",
+                    message=f"STP secondary_root '{secondary}' is not a declared switch.",
+                    hint="Use 'auto', 'none', or the hostname of a declared switch.",
+                )
+            )
+        if primary not in {"auto", "none"} and primary == secondary:
+            findings.append(
+                ValidationFinding(
+                    code="VF-E014",
+                    severity="ERROR",
+                    target="stp.secondary_root",
+                    message=f"STP primary_root and secondary_root cannot both be '{primary}'.",
+                    hint="Pick a different switch for secondary_root or set it to 'none'.",
+                )
+            )
+
+    if project.vtp.enabled:
+        if not project.vtp.domain.strip():
+            findings.append(
+                ValidationFinding(
+                    code="VF-E015",
+                    severity="ERROR",
+                    target="vtp.domain",
+                    message="VTP is enabled, but 'vtp.domain' is empty.",
+                    hint="Set a VTP domain name (e.g. 'CAMPUS').",
+                )
+            )
+        if project.vtp.server != "auto" and project.vtp.server not in switch_names:
+            findings.append(
+                ValidationFinding(
+                    code="VF-E014",
+                    severity="ERROR",
+                    target="vtp.server",
+                    message=f"VTP server '{project.vtp.server}' is not a declared switch.",
+                    hint="Use 'auto' or the hostname of a declared switch.",
+                )
+            )
+        for sw_name in project.vtp.transparent_switches:
+            if sw_name not in switch_names:
+                findings.append(
+                    ValidationFinding(
+                        code="VF-E014",
+                        severity="ERROR",
+                        target="vtp.transparent_switches",
+                        message=f"VTP transparent switch '{sw_name}' is not a declared switch.",
+                        hint="List only declared switch hostnames in transparent_switches.",
+                    )
+                )
+            elif project.vtp.server != "auto" and sw_name == project.vtp.server:
+                findings.append(
+                    ValidationFinding(
+                        code="VF-E014",
+                        severity="ERROR",
+                        target="vtp.transparent_switches",
+                        message=(
+                            f"Switch '{sw_name}' cannot be both VTP server and transparent."
+                        ),
+                        hint="Remove it from transparent_switches or pick another VTP server.",
+                    )
+                )
+
+    if project.hardening.enabled:
+        if project.hardening.vty_transport == "ssh":
+            if not project.hardening.ssh_domain:
+                findings.append(
+                    ValidationFinding(
+                        code="VF-E016",
+                        severity="ERROR",
+                        target="hardening.ssh_domain",
+                        message="SSH transport is enabled, but 'ssh_domain' is not set.",
+                        hint="Set 'hardening.ssh_domain' (e.g. 'campus.local').",
+                    )
+                )
+            if not project.hardening.ssh_username:
+                findings.append(
+                    ValidationFinding(
+                        code="VF-E016",
+                        severity="ERROR",
+                        target="hardening.ssh_username",
+                        message="SSH transport is enabled, but 'ssh_username' is not set.",
+                        hint="Set 'hardening.ssh_username' (e.g. 'admin').",
+                    )
+                )
+        elif project.hardening.vty_transport == "telnet":
+            findings.append(
+                ValidationFinding(
+                    code="VF-W007",
+                    severity="WARNING",
+                    target="hardening.vty_transport",
+                    message="VTY transport is set to unencrypted Telnet.",
+                    hint="Prefer 'ssh' over 'telnet' for remote management.",
+                )
+            )
+
+    return findings
+
+
 def validate_topology(project: ProjectConfig) -> list[ValidationFinding]:
     """Validate device uniqueness, hardware ports, collisions, limits, and graph reachability."""
     findings: list[ValidationFinding] = []
@@ -58,7 +180,6 @@ def validate_topology(project: ProjectConfig) -> list[ValidationFinding]:
     used_ports: dict[str, dict[str, str]] = {name: {} for name in device_map}
     sec = project.security
 
-    # Validate global port-security lower bound
     if sec.port_security.enabled and sec.port_security.max_mac < 1:
         findings.append(
             ValidationFinding(
@@ -70,7 +191,6 @@ def validate_topology(project: ProjectConfig) -> list[ValidationFinding]:
             )
         )
 
-    # Check switch access ports: VLAN existence, hardware bounds, collisions, port-security limits
     for dev in device_map.values():
         profile = get_hardware_profile(dev.model)
 
@@ -149,7 +269,6 @@ def validate_topology(project: ProjectConfig) -> list[ValidationFinding]:
                 else:
                     used_ports[dev.name][port] = f"access VLAN {group.vlan}"
 
-    # Check links: device refs, hardware bounds, port collisions, VLAN refs, native consistency
     link_edges: list[tuple[str, str, set[int]]] = []
     effective_natives: set[int] = set()
 
@@ -254,11 +373,11 @@ def validate_topology(project: ProjectConfig) -> list[ValidationFinding]:
             )
         )
 
-    # VF-E006: Single-router ROAS constraint
     routers = [d for d in device_map.values() if d.type == "router"]
     switches = [d for d in device_map.values() if d.type == "switch"]
-    has_routed_vlans = any(v.routed for v in vlan_map.values())
+    findings.extend(_validate_stp_vtp_hardening(project, {s.name for s in switches}))
 
+    has_routed_vlans = any(v.routed for v in vlan_map.values())
     if len(routers) > 1:
         router_names = ", ".join(r.name for r in routers)
         findings.append(
@@ -284,7 +403,6 @@ def validate_topology(project: ProjectConfig) -> list[ValidationFinding]:
             )
         )
 
-    # VF-E007 (disconnected switch) & VF-E008 (blackholed VLAN) when exactly 1 router exists
     if len(routers) == 1:
         router_name = routers[0].name
         physical_adj: dict[str, list[str]] = {}
