@@ -7,7 +7,12 @@ from rich.console import Console
 from vlanforge import __version__
 from vlanforge.models import ProjectLoadError, load_project
 from vlanforge.planner import PlanningError, build_plan
-from vlanforge.reporting import render_plan_markdown, render_plan_rich
+from vlanforge.reporting import (
+    render_plan_markdown,
+    render_plan_rich,
+    render_validation_rich,
+)
+from vlanforge.validator import validate_project
 
 app = typer.Typer(
     name="vlanforge",
@@ -55,7 +60,17 @@ def validate(
     ] = False,
 ) -> None:
     """Validate topology, hardware bounds, VLAN rules, and addressing."""
-    typer.echo(f"[stub] validate -> {file} (strict={strict})")
+    try:
+        project = load_project(file)
+    except ProjectLoadError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=2) from exc
+
+    report, _ = validate_project(project)
+    render_validation_rich(report, project.project.name, Console(), strict=strict)
+
+    if not report.passed(strict=strict):
+        raise typer.Exit(code=1)
 
 
 @app.command()
